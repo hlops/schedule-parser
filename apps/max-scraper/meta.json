@@ -1,0 +1,24 @@
+{
+  "$schema": "https://cdn.jsdelivr.net/npm/rollup-plugin-userscript-metablock@latest/userscript-metadata.schema.json",
+  "name": "MAX Scraper",
+  "namespace": "max-scraper",
+  "version": "0.1.0",
+  "description": "Userscript for web.max.ru",
+  "author": "akarnachuk",
+  "license": "MIT",
+  "match": "https://web.max.ru/*",
+  "run-at": "document-idle",
+  "downloadURL": "http,://127.0.0.1:8788/max_scraper.user.js",
+  "updateURL": "http://127.0.0.1:8788/max_scraper.user.js",
+  "grant": [
+    "GM_xmlhttpRequest",
+    "GM_getValue",
+    "GM_setValue",
+    "GM_deleteValues",
+    "GM_listValues"
+  ],
+  "connect": [
+    "web.max.ru",
+    "i.oneme.ru"
+  ]
+}

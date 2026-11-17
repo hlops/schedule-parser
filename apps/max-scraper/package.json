@@ -1,0 +1,6 @@
+{
+  "name": "@schedule-parser/max-scraper",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Tampermonkey script for grabbing schedule images from certain web.max.ru chats"
+}

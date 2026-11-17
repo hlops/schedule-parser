@@ -11,8 +11,8 @@ export const calendarInstances: CalendarInstance[] = [
   {
     id: 'HA-Alesya',
     calendarId: 'calendar.alesya',
-    description: 'Расписание Алеси (9а) для Home Assistant',
+    description: 'Расписание Алеси (9д) для Home Assistant',
     type: 'HA',
-    grade: '9А'
+    grade: '9Д'
   }
 ];

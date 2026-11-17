@@ -35,6 +35,9 @@
       ],
       "@schedule-parser/tools": [
         "./tools/src/index.ts"
+      ],
+      "@schedule-parser/max-scraper": [
+        "./apps/max-scraper/src/index.ts"
       ]
     }
   },

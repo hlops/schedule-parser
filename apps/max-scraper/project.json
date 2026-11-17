@@ -1,0 +1,80 @@
+{
+  "name": "max-scraper",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/max-scraper/src",
+  "projectType": "application",
+  "tags": [
+    "type:app"
+  ],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc --noEmit",
+        "cwd": "apps/max-scraper"
+      },
+      "cache": true,
+      "inputs": ["default", "^production", { "externalDependencies": ["typescript"] }]
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rollup -c",
+        "cwd": "apps/max-scraper"
+      },
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": ["default", "^production", {"env": "PARSER_API_URL"}, { "externalDependencies": ["rollup"] }],
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "build-release": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rollup -c --environment STABLE:true",
+        "cwd": "apps/max-scraper"
+      },
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": ["default", "^production", {"env": "PARSER_API_URL"}, { "externalDependencies": ["rollup"] }],
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "build-min": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rollup -c --environment MINIFY:true",
+        "cwd": "apps/max-scraper"
+      },
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": ["default", "^production", {"env": "PARSER_API_URL"}, { "externalDependencies": ["rollup"] }],
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "watch": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rollup -c -w",
+        "cwd": "apps/max-scraper"
+      },
+      "cache": false,
+      "continuous": true
+    },
+    "dev": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rollup -c -w --environment DEV:true",
+        "cwd": "apps/max-scraper"
+      },
+      "cache": false,
+      "continuous": true
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "python3 -m http.server 8788 --directory dist",
+        "cwd": "apps/max-scraper"
+      },
+      "cache": false,
+      "continuous": true
+    }
+  }
+}

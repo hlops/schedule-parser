@@ -42,6 +42,9 @@ Thumbs.db
 /uploads
 /data
 
+.env
+.env.local
+
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs

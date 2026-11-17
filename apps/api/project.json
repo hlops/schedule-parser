@@ -102,6 +102,12 @@
           "buildTarget": "api:build:production"
         }
       }
+    },
+    "docker:build": {
+      "dependsOn": [
+        "build",
+        "prune"
+      ]
     }
   }
 }

@@ -31,33 +31,33 @@ export default async function(fastify: FastifyInstance) {
       }, {})
     };
 
-    const tokens = db.data.jobs.filter(({ type, error }) => type === 'parse' && !error).map((job: ParseJob) => {
-      return ({
-        total: job?.response?.usageMetadata?.totalTokenCount,
-        model: job?.response?.modelVersion
-      });
-    });
-
     const models = db.data.jobs.filter(({ type }) => type === 'parse').reduce((acc, job: ParseJob) => {
-      const model = job?.response?.modelVersion;
+      const model = job.model;
 
       if (model) {
         if (!acc[model]) {
-          acc[model] = { count: 0, tokens: { totalCount: 0}}
+          acc[model] = { count: 0, errors: 0, tokens: { total: 0, max: 0 } };
         }
 
-        acc[model] = ({
-          count: acc[model].count + 1,
-          tokens: {
-            totalCount: acc[model].tokens.totalCount + job?.response?.usageMetadata?.totalTokenCount,
-          }
-        });
+        const value = acc[model];
+        const totalTokenCount = job?.response?.usageMetadata?.totalTokenCount;
+
+        value.count++;
+        if (job.status === 'error') {
+          value.errors++;
+        }
+
+        if (totalTokenCount) {
+          value.tokens.total += totalTokenCount;
+          value.tokens.min = Math.min(value.tokens.min ?? totalTokenCount, totalTokenCount);
+          value.tokens.max = Math.max(value.tokens.max, totalTokenCount);
+        }
       }
 
       return acc;
     }, {});
 
 
-    return { jobs, tokens, models };
+    return { jobs, models };
   });
 }
