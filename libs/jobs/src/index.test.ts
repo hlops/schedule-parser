@@ -12,7 +12,7 @@ vi.mock('./checks', () => ({
 }));
 
 const mockDb = {
-  data: { jobs: [] as Job[] },
+  data: { jobs: {} as Record<string, Job>, images: new Set<string>() },
   write: vi.fn(),
 } as unknown as Low<Data>;
 
@@ -27,7 +27,8 @@ const createMockJob = (overrides: Partial<Job> = {}): Job => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mockDb.data.jobs = [];
+  mockDb.data.jobs = {};
+  mockDb.data.images = new Set();
   (getDb as ReturnType<typeof vi.fn>).mockResolvedValue(mockDb);
   vi.mocked(processCheckJob).mockResolvedValue(true);
 });
@@ -35,7 +36,7 @@ beforeEach(() => {
 describe('processJobs race condition fix', () => {
   it('пропускает джобы со статусом done, не перезаписывая их в processing', async () => {
     const doneJob = createMockJob({ status: 'done' });
-    mockDb.data.jobs.push(doneJob);
+    mockDb.data.jobs[doneJob.id] = doneJob;
 
     await processJobs();
 
@@ -47,7 +48,7 @@ describe('processJobs race condition fix', () => {
 
   it('пропускает джобы со статусом error', async () => {
     const errorJob = createMockJob({ status: 'error', error: 'some error' });
-    mockDb.data.jobs.push(errorJob);
+    mockDb.data.jobs[errorJob.id] = errorJob;
 
     await processJobs();
 
@@ -57,7 +58,7 @@ describe('processJobs race condition fix', () => {
 
   it('пропускает джобы со статусом processing (защита от гонки)', async () => {
     const processingJob = createMockJob({ status: 'processing' });
-    mockDb.data.jobs.push(processingJob);
+    mockDb.data.jobs[processingJob.id] = processingJob;
 
     await processJobs();
 
@@ -67,7 +68,7 @@ describe('processJobs race condition fix', () => {
 
   it('обрабатывает джобы со статусом new и устанавливает статус done', async () => {
     const newJob = createMockJob({ status: 'new' });
-    mockDb.data.jobs.push(newJob);
+    mockDb.data.jobs[newJob.id] = newJob;
 
     await processJobs();
 
@@ -79,7 +80,7 @@ describe('processJobs race condition fix', () => {
 
   it('не перезаписывает статус done если джоб уже завершён', async () => {
     const job = createMockJob({ status: 'new' });
-    mockDb.data.jobs.push(job);
+    mockDb.data.jobs[job.id] = job;
 
     // Первый вызов завершает джоб
     await processJobs();
@@ -93,10 +94,13 @@ describe('processJobs race condition fix', () => {
   });
 
   it('обрабатывает только новые джобы, не трогая уже завершённые', async () => {
-    const newJob = createMockJob({ status: 'new' });
-    const doneJob = createMockJob({ status: 'done' });
-    const errorJob = createMockJob({ status: 'error' });
-    mockDb.data.jobs.push(newJob, doneJob, errorJob);
+    const newJob = createMockJob({ id: "new", status: 'new' });
+    const doneJob = createMockJob({ id: "done", status: 'done' });
+    const errorJob = createMockJob({ id: "error", status: 'error' });
+
+    mockDb.data.jobs[newJob.id] = newJob;
+    mockDb.data.jobs[doneJob.id] = doneJob;
+    mockDb.data.jobs[errorJob.id] = errorJob;
 
     await processJobs();
 

@@ -17,7 +17,7 @@ export default async function(fastify: FastifyInstance) {
     const db = await getDb();
 
     const jobs = {
-      jobs: db.data.jobs.reduce((acc, job) => {
+      jobs: Object.values(db.data.jobs).reduce((acc, job) => {
         if (!acc[job.type]) {
           acc[job.type] = [0, 0];
         }
@@ -32,7 +32,7 @@ export default async function(fastify: FastifyInstance) {
       }, {})
     };
 
-    const models = db.data.jobs.filter(({ type }) => type === 'parse').reduce((acc, job: ParseJob) => {
+    const models = Object.values(db.data.jobs).filter(({ type }) => type === 'parse').reduce((acc, job: ParseJob) => {
       const model = job.model;
 
       if (model) {

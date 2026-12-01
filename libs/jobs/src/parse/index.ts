@@ -1,9 +1,6 @@
-import { MAX_PARSE_ATTEMPTS, ParsedScheduleDto, ParseJobDto } from '@schedule-parser/shared';
-import { createJob, restartJob } from '../job';
+import { ParsedScheduleDto, ParseJobDto } from '@schedule-parser/shared';
+import { createJob } from '../job';
 import { geminiBalancer, parseImage, RetryDelayError } from '@schedule-parser/gemini';
-import { createScheduleJob } from '../schedule';
-import { Data } from '@schedule-parser/db';
-import { Low } from 'lowdb';
 
 export const createParseJob = (fileName: string): ParseJobDto => ({ ...createJob(fileName, 'parse'), parseAttempt: 0 });
 

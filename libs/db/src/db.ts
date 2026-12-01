@@ -8,7 +8,8 @@ import { Job } from './entities';
 
 // Типы для вашей БД
 export interface Data {
-  jobs: Job[];
+  images: Set<string>;
+  jobs: Record<string, Job>;
 }
 
 // Синглтон-экземпляр
@@ -23,7 +24,7 @@ export async function getDb(): Promise<Low<Data>> {
   const adapter = new JSONFile<Data>(file);
 
   // Дефолтные данные, если файла нет
-  const defaultData: Data = { jobs: [] };
+  const defaultData: Data = { jobs: {}, images: new Set() };
 
   instance = new Low<Data>(adapter, defaultData);
   await instance.read();

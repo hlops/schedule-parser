@@ -1,4 +1,4 @@
-import { Data, getDb, Job } from '@schedule-parser/db';
+import { getDb, Job } from '@schedule-parser/db';
 import { createCheckJob, processCheckJob } from './checks';
 import {
   CalendarJobDto,
@@ -11,8 +11,7 @@ import {
 import { createParseJob, processParseJob } from './parse';
 import { createChainedUploadJob, createScheduleJob, processScheduleJob } from './schedule';
 import { processUploadJob } from './upload';
-import { Low } from 'lowdb';
-import { restartJob } from './job';
+import { restartJob, saveJobs } from './job';
 
 /**
  * Функция процессинга картинки, стартующая цепочку джобов.
@@ -21,12 +20,11 @@ import { restartJob } from './job';
  */
 export async function processImage(fileName: string): Promise<void> {
   const db = await getDb();
-  if (db.data.jobs.some((job) => job.fileName === fileName)) {
+
+  if (Object.values(db.data.jobs).some((job) => job.fileName === fileName)) {
     throw new Error(`Job ${fileName} already exists.`);
   }
-
-  db.data.jobs.push(createCheckJob(fileName));
-  await db.write();
+  await saveJobs(createCheckJob(fileName));
 }
 
 const processJob = (job: Job) => {
@@ -42,85 +40,66 @@ const processJob = (job: Job) => {
   }
 };
 
-const createChainedJob = (db: Low<Data>, job: Job, result: boolean | ParsedScheduleDto) => {
+const createChainedJob = (job: Job, result: boolean | ParsedScheduleDto) => {
   console.debug('create chained job from', JSON.stringify(job, undefined, 2));
   switch (job.type) {
     case 'check':
-      db.data.jobs.push(createParseJob(job.fileName));
-      break;
+      return [createParseJob(job.fileName)];
     case 'parse':
-      db.data.jobs.push(createScheduleJob(job.fileName, result as ParsedScheduleDto));
-      break;
+      return [createScheduleJob(job.fileName, result as ParsedScheduleDto)];
     case 'schedule':
-      createChainedUploadJob(db, job as ScheduleJobDto);
-      break;
-    case 'upload':
-      break;
+      return createChainedUploadJob(job as ScheduleJobDto);
   }
+  return [];
 };
 
-const restartErrorJob = async (db: Low<Data>, job: Job) => {
+const restartErrorJob = async (job: Job) => {
   console.debug('restart error job', JSON.stringify(job, undefined, 2));
   if (job.type === 'parse') {
     if ((job as ParseJobDto).parseAttempt < MAX_PARSE_ATTEMPTS) {
       // повторить
-      await restartJob(db, job);
+      await restartJob(job);
     }
   }
 };
 
-let busy = false;
-let needSave = false;
 let isFirstIteration = true;
 
 /** Обрабатывает все задачи, готовые к запуску (status: 'new' и startAt <= now) */
 export const processJobs = async (): Promise<void> => {
-  if (!busy) {
-    busy = true;
-    const db = await getDb();
-    needSave = false;
+  const now = Date.now();
+  const permittedStates = isFirstIteration ? ['new', 'processing', 'pending'] : ['new', 'pending'];
+  isFirstIteration = false;
+  const readyJobs = Object.values((await getDb()).data.jobs).filter(job => permittedStates.includes(job.status) && job.startAt <= now);
+
+  for (let i = 0; i < readyJobs.length; i++) {
+    const job = readyJobs[i];
+    if (job.status !== 'processing') {
+      job.status = 'processing';
+      await saveJobs(job);
+    }
 
     try {
-      const now = Date.now();
-      const permittedStates = isFirstIteration ? ['new', 'processing', 'pending'] : ['new', 'pending'];
-      isFirstIteration = false;
-      const readyJobs = db.data.jobs.filter(job => permittedStates.includes(job.status) && job.startAt <= now);
+      const result = await processJob(job);
+      if (result) {
+        console.debug('processed ok');
 
-      for (const job of readyJobs) {
-        needSave = job.status !== 'processing';
-        job.status = 'processing';
-
-        try {
-          console.debug('processing job', JSON.stringify(job, undefined, 2));
-          const result = await processJob(job);
-          if (result) {
-            console.debug('processed ok');
-            needSave = true;
-            job.status = 'done';
-            job.finishedAt = Date.now();
-
-            createChainedJob(db, job, result);
-          } else {
-            job.status = 'pending';
-            console.debug('job was pended');
-          }
-        } catch (err) {
-          needSave = true;
-          job.finishedAt = Date.now();
-          job.status = 'error';
-          job.error = err instanceof Error ? err.message : String(err);
-        }
-
-        if (job.status === 'error') {
-          await restartErrorJob(db, job);
-        }
+        job.status = 'done';
+        job.finishedAt = Date.now();
+        await saveJobs(job, ...createChainedJob(job, result));
+      } else {
+        job.status = 'pending';
+        await saveJobs(job);
       }
-    } finally {
-      if (needSave) {
-        console.debug('writing modified jobs to db');
-        await db.write();
-      }
-      busy = false;
+    } catch (err) {
+      job.finishedAt = Date.now();
+      job.status = 'error';
+      job.error = err instanceof Error ? err.message : String(err);
+      await saveJobs(job);
+    }
+
+    if (job.status === 'error') {
+      await restartErrorJob(job);
     }
   }
 };

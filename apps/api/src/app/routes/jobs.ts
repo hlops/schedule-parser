@@ -20,7 +20,7 @@ export default async function(fastify: FastifyTypeBox) {
     const { from, pageSize } = request.query;
 
     const db = await getDb();
-    const reversed = [...db.data.jobs].reverse();
+    const reversed = Object.values(db.data.jobs).reverse();
     return getPage(reversed, from, pageSize);
   });
 
@@ -38,7 +38,7 @@ export default async function(fastify: FastifyTypeBox) {
     const { from, pageSize } = request.query;
 
     const db = await getDb();
-    const groupedJobs = db.data.jobs.reduce<Record<string, JobDto[]>>((acc, value) => {
+    const groupedJobs = Object.values(db.data.jobs).reduce<Record<string, JobDto[]>>((acc, value) => {
       if (!acc[value.fileName]) {
         acc[value.fileName] = [];
       }
@@ -68,7 +68,7 @@ export default async function(fastify: FastifyTypeBox) {
     const { id } = request.query;
 
     const db = await getDb();
-    const job = db.data.jobs.find(v => v.id === id);
+    const job = Object.values(db.data.jobs).find(v => v.id === id);
 
     if (!job) {
       response.status(404).send({ message: 'Job not found' });
@@ -94,7 +94,7 @@ export default async function(fastify: FastifyTypeBox) {
     }
   }, async (request, response) => {
     const db = await getDb();
-    const job = db.data.jobs.find((job) => job.id === request.params.jobId);
+    const job = Object.values(db.data.jobs).find((job) => job.id === request.params.jobId);
 
     if (!job) {
       response.status(404).send({ message: 'Not found' });
@@ -105,7 +105,7 @@ export default async function(fastify: FastifyTypeBox) {
     }
 
     try {
-      return await restartJob(db, job);
+      return await restartJob(job);
     } catch (e) {
       response.status(500).send({ message: e.message });
     }
@@ -128,7 +128,7 @@ export default async function(fastify: FastifyTypeBox) {
     }
   }, async (request, response) => {
     const db = await getDb();
-    const job = db.data.jobs.find(({ id }) => id === request.params.jobId);
+    const job = Object.values(db.data.jobs).find(({ id }) => id === request.params.jobId);
 
     if (!job) {
       response.status(404).send({ message: 'Not found' });
@@ -138,12 +138,12 @@ export default async function(fastify: FastifyTypeBox) {
       response.status(409).send({ message: 'Invalid job status' });
     }
 
-    if (db.data.jobs.find(({ type, fileName }) => fileName === job.fileName && type === 'schedule')) {
+    if (Object.values(db.data.jobs).find(({ type, fileName }) => fileName === job.fileName && type === 'schedule')) {
       response.status(409).send({ message: 'Schedule already exists' });
     }
 
     try {
-      return await restartJob(db, job);
+      return await restartJob(job);
     } catch (e) {
       response.status(400).send({ message: e.message });
     }

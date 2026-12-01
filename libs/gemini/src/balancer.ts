@@ -12,8 +12,6 @@ export type Model = (typeof models)[number];
 interface Statistics {
   delayedUntil?: number;
   iteration: number;
-  success: number;
-  failures: number;
 }
 
 const getInterval = (iteration: number) => {
@@ -34,19 +32,13 @@ const getInterval = (iteration: number) => {
 };
 
 const getRating = (stats: Statistics) => {
-  if (stats.failures > 0) {
-    return stats.success / stats.failures;
-  } else {
-    return stats.success > 0 ? Number.MAX_VALUE : 1;
-  }
+  return stats.iteration;
 };
 
 class GeminiBalancer {
   private statistics = models.reduce<Record<Model, Statistics>>((acc, name) => {
     acc[name] = {
       iteration: 0,
-      success: 0,
-      failures: 0
     };
     return acc;
   }, {} as Record<Model, Statistics>);
@@ -54,7 +46,7 @@ class GeminiBalancer {
   getAvailableModel() {
     const model = [...models]
       .filter(model => !this.statistics[model].delayedUntil || dayjs().isAfter(this.statistics[model].delayedUntil))
-      .sort((a, b) => getRating(this.statistics[b]) - getRating(this.statistics[a]))
+      .sort((a, b) => getRating(this.statistics[a]) - getRating(this.statistics[b]))
       .at(0);
 
     if (model) {
@@ -68,19 +60,16 @@ class GeminiBalancer {
   updateStatistics(model: Model, result: 'success' | 'error', retryDelay?: number) {
     const statistic = this.statistics[model];
     if (result === 'success') {
-      statistic.success++;
       statistic.iteration = 0;
       statistic.delayedUntil = undefined;
     } else if (result === 'error') {
       if (retryDelay) {
         // 429 - You exceeded your current quota
         statistic.delayedUntil = dayjs().add(retryDelay, 'seconds').valueOf();
-        statistic.failures++;
         statistic.iteration = 0;
       } else {
         // 503 - This model is currently experiencing high demand
         statistic.delayedUntil = dayjs().add(getInterval(statistic.iteration), 'seconds').valueOf();
-        statistic.failures++;
         statistic.iteration++;
       }
     }
