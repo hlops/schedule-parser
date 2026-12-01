@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { getDb, ParseJob } from '@schedule-parser/db';
+import type { ModelStatisticsDto, ModelsStatisticsDto } from '@schedule-parser/shared';
 import { Type } from '@sinclair/typebox';
 
 export default async function(fastify: FastifyInstance) {
@@ -36,27 +37,33 @@ export default async function(fastify: FastifyInstance) {
 
       if (model) {
         if (!acc[model]) {
-          acc[model] = { count: 0, errors: 0, tokens: { total: 0, max: 0 } };
+          acc[model] = {
+            count: 0,
+            errors: 0,
+            tokens: { min: null, max: null, total: 0 }
+          };
         }
 
-        const value = acc[model];
-        const totalTokenCount = job?.response?.usageMetadata?.totalTokenCount;
+        const value: ModelStatisticsDto = acc[model];
+        const isSuccess = job.status !== 'error';
+        const totalTokenCount = job.response?.usageMetadata?.totalTokenCount;
 
         value.count++;
-        if (job.status === 'error') {
+        if (!isSuccess) {
           value.errors++;
         }
 
-        if (totalTokenCount) {
-          value.tokens.total += totalTokenCount;
-          value.tokens.min = Math.min(value.tokens.min ?? totalTokenCount, totalTokenCount);
-          value.tokens.max = Math.max(value.tokens.max, totalTokenCount);
+        // Статистика по токенам считается только по успешным обращениям (count - errors)
+        if (isSuccess && typeof totalTokenCount === 'number' && Number.isFinite(totalTokenCount)) {
+          const tokens = value.tokens;
+          tokens.total += totalTokenCount;
+          tokens.min = tokens.min === null ? totalTokenCount : Math.min(tokens.min, totalTokenCount);
+          tokens.max = tokens.max === null ? totalTokenCount : Math.max(tokens.max, totalTokenCount);
         }
       }
 
       return acc;
-    }, {});
-
+    }, {} as ModelsStatisticsDto);
 
     return { jobs, models };
   });

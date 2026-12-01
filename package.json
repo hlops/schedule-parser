@@ -88,6 +88,7 @@
     "fastify-plugin": "~5.0.1",
     "human-id": "^4.2.1",
     "ky": "^2.1.0",
+    "layerchart": "^2.13.0",
     "lowdb": "^7.0.1",
     "sharp": "^0.35.5",
     "sv-router": "^0.19.0",

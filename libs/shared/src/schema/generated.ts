@@ -254,11 +254,29 @@ export const CalendarJobDtoSchema = Type.Composite([
   }),
 ]);
 
+export const ModelTokenStatsDtoSchema = Type.Object({
+  min: Type.Union([Type.Number(), Type.Null()]),
+  max: Type.Union([Type.Number(), Type.Null()]),
+  total: Type.Number(),
+});
+
+export const ModelStatisticsDtoSchema = Type.Object({
+  count: Type.Number(),
+  errors: Type.Number(),
+  tokens: ModelTokenStatsDtoSchema,
+});
+
 export const ModelsStatisticsDtoSchema = Type.Record(
   Type.String(),
-  Type.Object({
-    iteration: Type.Number(),
-    success: Type.Number(),
-    failures: Type.Number(),
-  })
+  ModelStatisticsDtoSchema
 );
+
+export const DashboardDtoSchema = Type.Object({
+  jobs: Type.Object({
+    jobs: Type.Record(
+      Type.String(),
+      Type.Tuple([Type.Number(), Type.Number()])
+    ),
+  }),
+  models: ModelsStatisticsDtoSchema,
+});

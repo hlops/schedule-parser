@@ -22,7 +22,8 @@ export default defineConfig(() => ({
   server: {
     port: 4200,
     host: 'localhost',
-    proxy: apiProxy
+    proxy: apiProxy,
+    fs: { strict: false }
   },
   preview: {
     port: 4300,
@@ -46,6 +47,7 @@ export default defineConfig(() => ({
     name: 'ui',
     watch: false,
     globals: true,
+    css: true,
     environment: 'jsdom',
     setupFiles: ['src/test-setup.ts'],
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
@@ -58,7 +60,7 @@ export default defineConfig(() => ({
     // Vitest внешнит пакет из node_modules и не скомпилирует Svelte-файл.
     server: {
       deps: {
-        inline: ['sv-router', '@zerodevx/svelte-json-view']
+        inline: ['sv-router', '@zerodevx/svelte-json-view', 'layerchart']
       }
     }
   }
