@@ -44,9 +44,9 @@ const createChainedJob = (job: Job, result: boolean | ParsedScheduleDto) => {
   console.debug('create chained job from', JSON.stringify(job, undefined, 2));
   switch (job.type) {
     case 'check':
-      return [createParseJob(job.fileName)];
+      return [createParseJob(job)];
     case 'parse':
-      return [createScheduleJob(job.fileName, result as ParsedScheduleDto)];
+      return [createScheduleJob(job, result as ParsedScheduleDto)];
     case 'schedule':
       return createChainedUploadJob(job as ScheduleJobDto);
   }
@@ -63,6 +63,34 @@ const restartErrorJob = async (job: Job) => {
   }
 };
 
+const processReadyJob = async (job: Job) => {
+  if (job.status !== 'processing') {
+    job.status = 'processing';
+    await saveJobs(job);
+  }
+
+  try {
+    const result = await processJob(job);
+    if (result) {
+      job.status = 'done';
+      job.finishedAt = Date.now();
+      await saveJobs(job, ...createChainedJob(job, result));
+    } else {
+      job.status = 'pending';
+      await saveJobs(job);
+    }
+  } catch (err) {
+    job.finishedAt = Date.now();
+    job.status = 'error';
+    job.error = err instanceof Error ? err.message : String(err);
+    await saveJobs(job);
+  }
+
+  if (job.status === 'error') {
+    await restartErrorJob(job);
+  }
+};
+
 let isFirstIteration = true;
 
 /** Обрабатывает все задачи, готовые к запуску (status: 'new' и startAt <= now) */
@@ -72,35 +100,9 @@ export const processJobs = async (): Promise<void> => {
   isFirstIteration = false;
   const readyJobs = Object.values((await getDb()).data.jobs).filter(job => permittedStates.includes(job.status) && job.startAt <= now);
 
-  for (let i = 0; i < readyJobs.length; i++) {
-    const job = readyJobs[i];
-    if (job.status !== 'processing') {
-      job.status = 'processing';
-      await saveJobs(job);
-    }
-
-    try {
-      const result = await processJob(job);
-      if (result) {
-        console.debug('processed ok');
-
-        job.status = 'done';
-        job.finishedAt = Date.now();
-        await saveJobs(job, ...createChainedJob(job, result));
-      } else {
-        job.status = 'pending';
-        await saveJobs(job);
-      }
-    } catch (err) {
-      job.finishedAt = Date.now();
-      job.status = 'error';
-      job.error = err instanceof Error ? err.message : String(err);
-      await saveJobs(job);
-    }
-
-    if (job.status === 'error') {
-      await restartErrorJob(job);
-    }
+  for (const job of readyJobs) {
+    // не дожидаемся завершения джобов
+    processReadyJob(job).catch(console.error);
   }
 };
 

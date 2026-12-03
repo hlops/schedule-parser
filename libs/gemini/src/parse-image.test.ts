@@ -46,6 +46,7 @@ const parsedSchedule: ParsedScheduleDto = {
 const createParseJob = (fileName: string, overrides: Partial<ParseJobDto> = {}): ParseJobDto => ({
   id: 'parse-1',
   fileName,
+  model: MODEL,
   type: 'parse',
   status: 'processing',
   startAt: Date.now(),
@@ -124,9 +125,9 @@ describe('parseImage', () => {
     it('отправляет POST на ${proxyUrl}/v1beta/models/${model}:generateContent с ключом и payload', async () => {
       const fileName = await writeUpload('schedule.webp');
       mockGeminiOk();
-      const job = createParseJob(fileName);
+      const job = createParseJob(fileName, {model: MODEL});
 
-      await parseImage(job, MODEL);
+      await parseImage(job);
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const { url, init, body } = lastFetchCall();
@@ -159,7 +160,7 @@ describe('parseImage', () => {
       const fileName = await writeUpload('raw.png', bytes);
       mockGeminiOk();
 
-      await parseImage(createParseJob(fileName), MODEL);
+      await parseImage(createParseJob(fileName));
 
       expect(lastFetchCall().body.contents[0].parts[0].inline_data.data).toBe(bytes.toString('base64'));
     });
@@ -168,7 +169,7 @@ describe('parseImage', () => {
       const fileName = await writeUpload('nested-name.jpeg');
       mockGeminiOk();
 
-      await parseImage(createParseJob(fileName), MODEL);
+      await parseImage(createParseJob(fileName));
 
       // файл найден (иначе было бы "Не удалось прочитать файл"), запрос ушёл
       expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -180,7 +181,7 @@ describe('parseImage', () => {
       vi.stubEnv('GEMINI_API_KEY', 'other-key');
       vi.stubEnv('GEMINI_PROXY_URL', 'http://other-proxy:1234');
 
-      await parseImage(createParseJob(fileName), MODEL);
+      await parseImage(createParseJob(fileName));
 
       const { url, init } = lastFetchCall();
       expect(url.startsWith('http://other-proxy:1234/')).toBe(true);
@@ -202,7 +203,7 @@ describe('parseImage', () => {
       } as Response);
 
       let settled = false;
-      const promise = parseImage(createParseJob(fileName), MODEL).then((r) => {
+      const promise = parseImage(createParseJob(fileName)).then((r) => {
         settled = true;
         return r;
       });
@@ -226,7 +227,7 @@ describe('parseImage', () => {
       const fileName = await writeUpload(`schedule${ext}`);
       mockGeminiOk();
 
-      await parseImage(createParseJob(fileName), MODEL);
+      await parseImage(createParseJob(fileName));
 
       expect(lastFetchCall().body.contents[0].parts[0].inline_data.mime_type).toBe(mimeType);
     });
@@ -235,7 +236,7 @@ describe('parseImage', () => {
       const fileName = await writeUpload('schedule.gif');
       mockGeminiOk();
 
-      await expect(parseImage(createParseJob(fileName), MODEL)).rejects.toThrow(
+      await expect(parseImage(createParseJob(fileName))).rejects.toThrow(
         `Неподдерживаемый формат: .gif. Допустимо: .jpg, .jpeg, .png, .webp`
       );
       expect(fetchMock).not.toHaveBeenCalled();
@@ -245,7 +246,7 @@ describe('parseImage', () => {
       const fileName = await writeUpload('schedule');
       mockGeminiOk();
 
-      await expect(parseImage(createParseJob(fileName), MODEL)).rejects.toThrow('Неподдерживаемый формат');
+      await expect(parseImage(createParseJob(fileName))).rejects.toThrow('Неподдерживаемый формат');
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });
@@ -255,14 +256,14 @@ describe('parseImage', () => {
       vi.stubEnv('GEMINI_API_KEY', '');
       mockGeminiOk();
 
-      await expect(parseImage(createParseJob('nope.webp'), MODEL)).rejects.toThrow('No api key found.');
+      await expect(parseImage(createParseJob('nope.webp'))).rejects.toThrow('No api key found.');
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('несуществующий файл — "Не удалось прочитать файл", fetch не вызывается', async () => {
       mockGeminiOk();
 
-      await expect(parseImage(createParseJob('definitely-missing.webp'), MODEL)).rejects.toThrow(
+      await expect(parseImage(createParseJob('definitely-missing.webp'))).rejects.toThrow(
         `Не удалось прочитать файл "${join(h.uploadsDir, 'definitely-missing.webp')}"`
       );
       expect(fetchMock).not.toHaveBeenCalled();
@@ -276,7 +277,7 @@ describe('parseImage', () => {
       fetchMock.mockResolvedValue(fetchResponse({ body }));
       const job = createParseJob(fileName);
 
-      await parseImage(job, MODEL);
+      await parseImage(job);
 
       expect(job.response).toEqual(JSON.parse(body));
     });
@@ -286,7 +287,7 @@ describe('parseImage', () => {
       fetchMock.mockResolvedValue(fetchResponse({ ok: false, status: 503, statusText: 'Service Unavailable', body: 'overloaded' }));
       const job = createParseJob(fileName);
 
-      await expect(parseImage(job, MODEL)).rejects.toThrow();
+      await expect(parseImage(job)).rejects.toThrow();
       expect(job.response).toBe('overloaded');
     });
 
@@ -295,7 +296,7 @@ describe('parseImage', () => {
       fetchMock.mockResolvedValue(fetchResponse({ body: '{not json' }));
       const job = createParseJob(fileName);
 
-      await expect(parseImage(job, MODEL)).rejects.toThrow();
+      await expect(parseImage(job)).rejects.toThrow();
       expect(job.response).toBe('{not json');
     });
   });
@@ -307,7 +308,7 @@ describe('parseImage', () => {
         fetchResponse({ ok: false, status: 429, statusText: 'Too Many Requests', body: 'quota exceeded' })
       );
 
-      await expect(parseImage(createParseJob(fileName), MODEL)).rejects.toThrow(
+      await expect(parseImage(createParseJob(fileName))).rejects.toThrow(
         'Gemini вернул HTTP 429 Too Many Requests: quota exceeded'
       );
     });
@@ -316,14 +317,14 @@ describe('parseImage', () => {
       const fileName = await writeUpload('bad-json.webp');
       fetchMock.mockResolvedValue(fetchResponse({ body: '<html>not json</html>' }));
 
-      await expect(parseImage(createParseJob(fileName), MODEL)).rejects.toThrow('Gemini вернул невалидный JSON');
+      await expect(parseImage(createParseJob(fileName))).rejects.toThrow('Gemini вернул невалидный JSON');
     });
 
     it('пробрасывает ошибку самого fetch', async () => {
       const fileName = await writeUpload('fetch-err.webp');
       fetchMock.mockRejectedValue(new TypeError('fetch failed'));
 
-      await expect(parseImage(createParseJob(fileName), MODEL)).rejects.toThrow('fetch failed');
+      await expect(parseImage(createParseJob(fileName))).rejects.toThrow('fetch failed');
     });
   });
 
@@ -336,25 +337,25 @@ describe('parseImage', () => {
 
     it('candidates отсутствует — "неожиданное кол-во candidates"', async () => {
       const job = await setup(JSON.stringify({ usageMetadata: {} }));
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул неожиданное кол-во candidates');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул неожиданное кол-во candidates');
     });
 
     it('candidates пуст — "неожиданное кол-во candidates"', async () => {
       const job = await setup(JSON.stringify({ candidates: [] }));
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул неожиданное кол-во candidates');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул неожиданное кол-во candidates');
     });
 
     it('больше одного кандидата — "неожиданное кол-во candidates"', async () => {
       const one = { content: { parts: [{ text: '{}' }], role: 'model' }, finishReason: 'STOP' };
       const job = await setup(JSON.stringify({ candidates: [one, one] }));
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул неожиданное кол-во candidates');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул неожиданное кол-во candidates');
     });
 
     it.each(['MAX_TOKENS', 'SAFETY', 'RECITATION', 'OTHER'])(
       'finishReason=%s — "невалидный finishReason"',
       async (finishReason) => {
         const job = await setup(geminiBody(JSON.stringify(parsedSchedule), { finishReason }));
-        await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул невалидный finishReason');
+        await expect(parseImage(job)).rejects.toThrow('Gemini вернул невалидный finishReason');
       }
     );
 
@@ -362,7 +363,7 @@ describe('parseImage', () => {
       const job = await setup(
         JSON.stringify({ candidates: [{ content: { parts: [{ text: '{}' }], role: 'model' } }] })
       );
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул невалидный finishReason');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул невалидный finishReason');
     });
 
     it('несколько parts — "неожиданное кол-во parts"', async () => {
@@ -376,17 +377,17 @@ describe('parseImage', () => {
           ],
         })
       );
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул неожиданное кол-во parts');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул неожиданное кол-во parts');
     });
 
     it('пустой parts — "неожиданное кол-во parts"', async () => {
       const job = await setup(JSON.stringify({ candidates: [{ content: { parts: [], role: 'model' }, finishReason: 'STOP' }] }));
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул неожиданное кол-во parts');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул неожиданное кол-во parts');
     });
 
     it('пустой text в единственном part — "невалидный finishReason"', async () => {
       const job = await setup(geminiBody(''));
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул невалидный finishReason');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул невалидный finishReason');
     });
   });
 
@@ -400,27 +401,27 @@ describe('parseImage', () => {
 
     it('внутренний текст не JSON — "невалидный json для расписания"', async () => {
       const job = await setupSchedule('это не json');
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул невалидный json для расписания');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул невалидный json для расписания');
     });
 
     it('JSON не по схеме: date не строка — "невалидное расписание"', async () => {
       const job = await setupSchedule({ date: 12345, classes: [] });
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул невалидное расписание');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул невалидное расписание');
     });
 
     it('JSON не по схеме: нет date — "невалидное расписание"', async () => {
       const job = await setupSchedule({ classes: [] });
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул невалидное расписание');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул невалидное расписание');
     });
 
     it('JSON не по схеме: нет classes — "невалидное расписание"', async () => {
       const job = await setupSchedule({ date: '2026-09-29' });
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул невалидное расписание');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул невалидное расписание');
     });
 
     it('JSON не по схеме: у класса нет events — "невалидное расписание"', async () => {
       const job = await setupSchedule({ date: '2026-09-29', classes: [{ grade: '5А' }] });
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул невалидное расписание');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул невалидное расписание');
     });
 
     it('JSON не по схеме: у события нет обязательных полей — "невалидное расписание"', async () => {
@@ -428,7 +429,7 @@ describe('parseImage', () => {
         date: '2026-09-29',
         classes: [{ grade: '5А', events: [{ summary: 'Математика' }] }],
       });
-      await expect(parseImage(job, MODEL)).rejects.toThrow('Gemini вернул невалидное расписание');
+      await expect(parseImage(job)).rejects.toThrow('Gemini вернул невалидное расписание');
     });
 
     it('корректное расписание возвращается как есть (включая пустые classes и опциональные поля)', async () => {
@@ -447,7 +448,7 @@ describe('parseImage', () => {
       };
       const job = await setupSchedule(schedule);
 
-      await expect(parseImage(job, MODEL)).resolves.toEqual(schedule);
+      await expect(parseImage(job)).resolves.toEqual(schedule);
     });
   });
 });

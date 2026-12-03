@@ -1,7 +1,6 @@
 import { PROMPT_TEXT } from './prompt';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { Model } from './balancer';
 import {
   GeminiResponse,
   ParsedScheduleDto,
@@ -19,13 +18,12 @@ const MIME_BY_EXT: Record<string, string> = {
   '.webp': 'image/webp'
 } as const;
 
-export const parseImage = async (job: ParseJobDto, model: Model): Promise<ParsedScheduleDto> => {
+export const parseImage = async (job: ParseJobDto): Promise<ParsedScheduleDto> => {
   const filePath = join(UPLOADS_DIR, job.fileName);
 
   const apiKey = process.env['GEMINI_API_KEY'];
   const proxyUrl = process.env['GEMINI_PROXY_URL'];
-
-  const url = `${proxyUrl}/v1beta/models/${model}:generateContent`;
+  const url = `${proxyUrl}/v1beta/models/${job.model}:generateContent`;
 
   if (!apiKey) {
     throw new Error('No api key found.');

@@ -10,6 +10,7 @@ export interface Job {
   startAt: number;
   finishedAt?: number;
   archived?: boolean;
+  parent?: string;
 }
 
 /** Метрики изображения для CheckJob */

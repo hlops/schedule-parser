@@ -12,7 +12,7 @@ vi.mock('./checks', () => ({
 }));
 
 const mockDb = {
-  data: { jobs: {} as Record<string, Job>, images: new Set<string>() },
+  data: { jobs: {} as Record<string, Job> },
   write: vi.fn(),
 } as unknown as Low<Data>;
 
@@ -28,7 +28,6 @@ const createMockJob = (overrides: Partial<Job> = {}): Job => ({
 beforeEach(() => {
   vi.resetAllMocks();
   mockDb.data.jobs = {};
-  mockDb.data.images = new Set();
   (getDb as ReturnType<typeof vi.fn>).mockResolvedValue(mockDb);
   vi.mocked(processCheckJob).mockResolvedValue(true);
 });

@@ -2,17 +2,18 @@ import { CalendarJobDto, JobDto, ParseJobDto } from '@schedule-parser/shared';
 import humanId from 'human-id';
 import { getDb, Job } from '@schedule-parser/db';
 
-export const createJob = (fileName: string, type: JobDto['type'], startAt = Date.now()): JobDto =>
+export const createJob = (job: Pick<JobDto, 'fileName' | 'type'>, type?: JobDto['type'], startAt = Date.now()): JobDto =>
   ({
     id: humanId(),
-    fileName,
-    type,
+    parent: (job as JobDto).id,
+    fileName: job.fileName,
+    type: type || job.type,
     status: 'new',
     startAt
   });
 
 export const restartJob = async (oldJob: JobDto): Promise<string> => {
-  const newJob = { ...createJob(oldJob.fileName, oldJob.type) };
+  const newJob = { ...createJob(oldJob) };
   if (newJob.type === 'parse') {
     (newJob as ParseJobDto).parseAttempt = (oldJob as ParseJobDto).parseAttempt + 1;
   } else if (newJob.type === 'upload') {
@@ -27,10 +28,16 @@ export const restartJob = async (oldJob: JobDto): Promise<string> => {
 
 export const saveJobs = async (...jobs: Job[]) => {
   const db = await getDb();
+  let wasModified = false;
+
   for (const job of jobs) {
-    db.data.images.add(job.fileName);
+    if (JSON.stringify(job) !== JSON.stringify(db.data.jobs[job.id])) {
+      wasModified = true;
+    }
     db.data.jobs[job.id] = job;
   }
-  await db.write();
-  console.log('db saved');
+
+  if (wasModified) {
+    await db.write();
+  }
 };

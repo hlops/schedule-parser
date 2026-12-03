@@ -3,7 +3,7 @@ import { createJob } from '../job';
 import { analyzeImage } from './image-analyzer';
 import { checkThresholds } from './thresholds';
 
-export const createCheckJob = (fileName: string): CheckJobDto => createJob(fileName, 'check');
+export const createCheckJob = (fileName: string): CheckJobDto => createJob({ fileName, type: 'check' });
 
 /** Считает метрики изображения и сохраняет их в задачу */
 export const processCheckJob = async (job: CheckJobDto): Promise<boolean> => {

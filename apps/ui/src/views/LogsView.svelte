@@ -19,6 +19,7 @@
   }).json<PageDto<JobDto>>());
 
   const getModel = (job: JobDto) => (job as ParseJob).model;
+  const getIteration = (job: JobDto) => (job as ParseJob).parseAttempt;
 </script>
 
 <section>
@@ -52,6 +53,7 @@
             </td>
             <td>
               {getModel(job)}
+              {getIteration(job)}
             </td>
           </tr>
         {/each}

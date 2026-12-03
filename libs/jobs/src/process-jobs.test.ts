@@ -110,7 +110,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'debug').mockImplementation(() => undefined);
 
   // Настоящий lowdb с in-memory адаптером.
-  db = new Low<Data>(new Memory<Data>(), { jobs: {}, images: new Set<string>() });
+  db = new Low<Data>(new Memory<Data>(), { jobs: {} });
   await db.read();
   vi.mocked(getDb).mockResolvedValue(db);
 
@@ -148,8 +148,6 @@ describe('processImage', () => {
     expect(job.id).toEqual(expect.any(String));
     expect(job.startAt).toBeLessThanOrEqual(Date.now());
     expect(job.finishedAt).toBeUndefined();
-
-    expect(db.data.images.has(FILE_NAME)).toBe(true);
   });
 
   it('не даёт добавить вторую джобу для того же файла', async () => {
@@ -196,7 +194,7 @@ describe('processJobs: асинхронная работа', () => {
     expect(jobsOfType('schedule')).toHaveLength(0);
 
     // parseImage получает саму джобу и доступную модель.
-    expect(parseImage).toHaveBeenCalledWith(parseJob, MODEL);
+    expect(parseImage).toHaveBeenCalledWith(parseJob);
 
     // Завершаем парсинг -> всё продолжается асинхронно.
     resolveParsing(parsedSchedule);

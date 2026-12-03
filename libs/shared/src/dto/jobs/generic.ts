@@ -6,4 +6,5 @@ export interface JobDto {
   error?: string;
   startAt: number;
   finishedAt?: number;
+  parent?: string;
 }

@@ -45,11 +45,12 @@ export default async function(fastify: FastifyInstance) {
         }
 
         const value: ModelStatisticsDto = acc[model];
-        const isSuccess = job.status !== 'error';
+        const isSuccess = job.status === 'done';
+        const isError = job.status === 'error';
         const totalTokenCount = job.response?.usageMetadata?.totalTokenCount;
 
         value.count++;
-        if (!isSuccess) {
+        if (isError) {
           value.errors++;
         }
 
