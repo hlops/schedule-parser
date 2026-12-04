@@ -25,11 +25,11 @@
     "build": {
       "outputs": [
         "{projectRoot}/{options.outDir}",
-        "{workspaceRoot}/dist/apps/ui"
+        "{workspaceRoot}/apps/ui/dist/apps/ui"
       ],
       "defaultConfiguration": "production",
       "options": {
-        "outDir": "../../dist/apps/ui"
+        "outDir": "dist/apps/ui"
       },
       "configurations": {
         "development": {

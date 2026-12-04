@@ -36,7 +36,7 @@ export default defineConfig(() => ({
   //   plugins: () => [ nxViteTsPaths() ],
   // },
   build: {
-    outDir: '../../dist/apps/ui',
+    outDir: 'dist/apps/ui',
     emptyOutDir: true,
     reportCompressedSize: true,
     commonjsOptions: {

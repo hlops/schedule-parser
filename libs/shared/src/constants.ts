@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-export const UPLOADS_DIR = join(process.cwd(), 'uploads');
+export const UPLOADS_DIR = join(process.cwd(), 'data/uploads');
 export const DB_DIR =  join(process.cwd(), 'data');
 
 // Поддерживаемые форматы изображений

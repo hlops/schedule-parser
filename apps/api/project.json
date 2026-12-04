@@ -19,7 +19,7 @@
       "defaultConfiguration": "production",
       "options": {
         "platform": "node",
-        "outputPath": "dist/apps/api",
+        "outputPath": "apps/api/dist/apps/api",
         "format": [
           "cjs"
         ],
@@ -56,8 +56,8 @@
       "cache": true,
       "executor": "@nx/js:prune-lockfile",
       "outputs": [
-        "{workspaceRoot}/dist/apps/api/package.json",
-        "{workspaceRoot}/dist/apps/api/package-lock.json"
+        "{workspaceRoot}/apps/api/dist/apps/api/package.json",
+        "{workspaceRoot}/apps/api/dist/apps/api/package-lock.json"
       ],
       "options": {
         "buildTarget": "build"
@@ -69,7 +69,7 @@
       ],
       "cache": true,
       "outputs": [
-        "{workspaceRoot}/dist/apps/api/workspace_modules"
+        "{workspaceRoot}/apps/api/dist/apps/api/workspace_modules"
       ],
       "executor": "@nx/js:copy-workspace-modules",
       "options": {

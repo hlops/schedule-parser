@@ -1,0 +1,28 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/ui/Dockerfile
+    ports:
+      - "80:80"
+    networks:
+      - app-network
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    ports:
+      - "3000:3000"
+    networks:
+      - app-network
+    volumes:
+      - data:/app/data
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  data:
+    driver: local
