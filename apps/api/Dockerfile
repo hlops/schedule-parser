@@ -3,7 +3,7 @@ WORKDIR /app
 
 COPY apps/api/dist/apps/api .
 
-RUN npm ci
+RUN npm ci --omit=dev
 
 RUN mkdir -p /app/data/uploads
 #COPY data /app/data/data

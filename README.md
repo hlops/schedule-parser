@@ -98,9 +98,26 @@ And join the Nx community:
 
 перенос на ha:
 DOCKER_DEFAULT_PLATFORM=linux/arm64 docker compose build
-docker save -o project-arm64.tar schedule-parser-web:latest schedule-parser-api:latest
+docker save -o project-arm64.tar schedule-parser-web:latest schedule-parser-api:latest schedule-parser-proxy:latest
 scp project-arm64.tar docker-compose.yaml .env root@192.168.31.210:/opt/schedule-parser/
 
 установка на ha:
 docker load -i project-arm64.tar
 docker compose up -d --no-build
+
+## Gemini VLESS proxy
+
+`apps/proxy` принимает запросы вида `POST /v1beta/models/<model>:generateContent`,
+пробрасывает их в `https://generativelanguage.googleapis.com` через VLESS-туннель
+из `VLESS_URL` и возвращает ответ Gemini без изменений.
+
+Локально:
+
+```sh
+npm run serve:proxy
+# в другом терминале
+GEMINI_PROXY_URL=http://localhost:3002 npm run serve:api
+```
+
+В docker-compose API автоматически получает `GEMINI_PROXY_URL=http://proxy:3002`.
+

@@ -5,10 +5,12 @@
   "scripts": {
     "serve": "nx serve api",
     "serve:api": "nx serve api",
+    "serve:proxy": "nx serve proxy",
     "serve:ui": "nx serve ui",
     "serve:all": "nx run-many -t serve",
     "build": "nx build api",
     "build:api": "nx build api",
+    "build:proxy": "nx build proxy",
     "build:ui": "nx build ui",
     "build:all": "nx run-many -t build",
     "test:ui": "nx test ui",
@@ -47,6 +49,7 @@
     "@tsconfig/svelte": "^5.0.0",
     "@types/node": "^22.0.0",
     "@types/tampermonkey": "^5.5.0",
+    "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "~4.1.0",
     "cypress": "^15.20.1",
     "dts-bundle-generator": "^9.5.1",
@@ -92,7 +95,9 @@
     "lowdb": "^7.0.1",
     "sharp": "^0.35.5",
     "sv-router": "^0.19.0",
-    "wired-elements": "^3.0.0-rc.6"
+    "undici": "^7.30.3",
+    "wired-elements": "^3.0.0-rc.6",
+    "ws": "^8.23.1"
   },
   "overrides": {
     "@nxext/svelte": {

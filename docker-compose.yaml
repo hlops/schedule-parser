@@ -20,12 +20,30 @@ services:
       dockerfile: apps/api/Dockerfile
     env_file:
       - .env
+    environment:
+      GEMINI_PROXY_URL: http://proxy:3002
     ports:
       - "3000:3000"
     networks:
       - app-network
     volumes:
       - data:/app/data
+    depends_on:
+      - proxy
+
+  proxy:
+    image: schedule-parser-proxy:latest
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: apps/proxy/Dockerfile
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3002
+    networks:
+      - app-network
 
 networks:
   app-network:
