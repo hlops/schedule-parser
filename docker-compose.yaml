@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: apps/ui/Dockerfile
+    env_file:
+        - .env
     ports:
       - "80:80"
     networks:
@@ -12,6 +14,8 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+    env_file:
+      - .env
     ports:
       - "3000:3000"
     networks:
