@@ -94,3 +94,13 @@ And join the Nx community:
 - [Follow us on X](https://twitter.com/nxdevtools) or [LinkedIn](https://www.linkedin.com/company/nrwl)
 - [Our Youtube channel](https://www.youtube.com/@nxdevtools)
 - [Our blog](https://nx.dev/blog?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+
+
+перенос на ha:
+DOCKER_DEFAULT_PLATFORM=linux/arm64 docker compose build
+docker save -o project-arm64.tar schedule-parser-web:latest schedule-parser-api:latest
+scp project-arm64.tar docker-compose.yaml .env root@192.168.31.210:/opt/schedule-parser/
+
+установка на ha:
+docker load -i project-arm64.tar
+docker compose up -d --no-build

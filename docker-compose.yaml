@@ -1,16 +1,20 @@
 services:
   web:
+    image: schedule-parser-web:latest
+    restart: unless-stopped
     build:
       context: .
       dockerfile: apps/ui/Dockerfile
     env_file:
-        - .env
+      - .env
     ports:
       - "80:80"
     networks:
       - app-network
 
   api:
+    image: schedule-parser-api:latest
+    restart: unless-stopped
     build:
       context: .
       dockerfile: apps/api/Dockerfile
