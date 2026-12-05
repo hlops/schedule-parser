@@ -38,10 +38,6 @@ testem.log
 .DS_Store
 Thumbs.db
 
-# локальные артефакты рантайма (пути считаются от process.cwd())
-/uploads
-/data
-
 .env
 .env.local
 
