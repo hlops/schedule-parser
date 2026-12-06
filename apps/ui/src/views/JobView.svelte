@@ -1,11 +1,11 @@
 <script lang="ts">
-  import ky from 'ky';
   import type { CalendarJobDto, CheckJobDto, JobDto, ParseJobDto, ScheduleJobDto } from '@schedule-parser/shared';
   import { p } from '../router';
   import { JsonView } from '@zerodevx/svelte-json-view';
   import { jobsStore } from '../stores/jobs.svelte';
   import { searchParams } from 'sv-router';
   import dayjs from 'dayjs';
+  import { api } from '../api';
 
   /** Идентификатор джобы из строки запроса: `/job?id=<id>` */
   const id = $derived(searchParams.get('id'));
@@ -13,7 +13,26 @@
    * `ky` сам отклоняет промис на любом не-2xx статусе (`HTTPError`),
    * поэтому 404 из `GET /api/job` попадает в ветку `{:catch}`.
    */
-  const job = $derived(ky.get('api/job', { searchParams: { id: String(id) } }).json<JobDto>());
+  const job = $derived(api.get('api/job', { searchParams: { id: String(id) } }).json<JobDto>());
+
+  /** job.response может быть сырым текстом (ошибка Gemini) — не роняем рендер. */
+  const parseResponse = (response: ParseJobDto['response']) => {
+    if (typeof response !== 'string') {
+      return response;
+    }
+
+    try {
+      return JSON.parse(response);
+    } catch {
+      return response;
+    }
+  };
+
+  const openJob = (newId: string | undefined) => {
+    if (newId) {
+      searchParams.set('id', newId);
+    }
+  };
 </script>
 
 {#snippet checkJobView(job: CheckJobDto)}
@@ -30,10 +49,10 @@
   {#if job.response}
     <li>
       response:
-      <JsonView json={typeof job.response === 'string' ? JSON.parse(job.response) : job.response} depth={0} />
+      <JsonView json={parseResponse(job.response)} depth={0} />
     </li>
   {/if}
-  <wired-button onclick={() => jobsStore.createSchedule(job.id).then(id => {searchParams.set('id', id);})}>
+  <wired-button onclick={() => jobsStore.createSchedule(job.id).then(openJob)}>
     Создать расписание
   </wired-button>
 {/snippet}
@@ -49,7 +68,7 @@
 {/snippet}
 
 {#snippet calendarJobView(job: CalendarJobDto)}
-  <wired-button onclick={() => jobsStore.restart(job.id).then(id => { searchParams.set('id', id); })}>
+  <wired-button onclick={() => jobsStore.restart(job.id).then(openJob)}>
     Перезапустить
   </wired-button>
   <li>
@@ -79,9 +98,7 @@
           <wired-divider />
           <div class="flex justify-between">
             <li class="text-red-700">Ошибка: {JSON.stringify(value.error)}</li>
-            <wired-button onclick={() => jobsStore.restart(value.id).then(id => {
-              searchParams.set('id', id);
-            })}>Перезапустить
+            <wired-button onclick={() => jobsStore.restart(value.id).then(openJob)}>Перезапустить
             </wired-button>
           </div>
         {/if}

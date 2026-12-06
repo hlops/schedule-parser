@@ -24,6 +24,7 @@ vi.mock('@schedule-parser/db', () => ({
 
 vi.mock('@schedule-parser/gemini', () => ({
   parseImage: vi.fn(),
+  extractParsedSchedule: vi.fn(),
   geminiBalancer: {
     getAvailableModel: vi.fn(),
     updateStatistics: vi.fn(),
@@ -84,12 +85,28 @@ const createParseJob = (overrides: Partial<ParseJobDto> = {}): ParseJobDto => ({
 });
 
 /**
+ * processJobs запускает обработчики в фоне и резолвится, не дожидаясь их.
+ * Ждём, пока они завершатся (ни одна джоба не останется в processing)
+ * и сохранятся созданные ими цепочки, а затем переходим к следующей итерации.
+ */
+async function runIteration(): Promise<void> {
+  await processJobs();
+
+  await vi.waitFor(() => {
+    expect(allJobs().some((job) => job.status === 'processing')).toBe(false);
+  });
+
+  // Статус меняется до сохранения chained-джобы — даём saveJobs завершиться.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
  * Гоняет processJobs по итерациям, пока все джобы не попадут
  * в финишное состояние ('done' | 'error').
  */
 async function runUntilSettled(maxIterations = 100): Promise<{ iterations: number; jobs: Job[] }> {
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
-    await processJobs();
+    await runIteration();
 
     const jobs = allJobs();
     if (jobs.length > 0 && jobs.every((job) => FINAL_STATES.includes(job.status))) {
@@ -162,11 +179,12 @@ describe('processImage', () => {
 // ---------------------------------------------------------------------------
 
 describe('processJobs: асинхронная работа', () => {
-  it('дожидается async-обработчиков и не резолвится, пока не завершён парсинг картинки', async () => {
+  it('запускает async-обработчики, не дожидаясь завершения парсинга картинки', async () => {
     await processImage(FILE_NAME);
 
     // 1-я итерация: check-джоба -> создаётся parse-джоба.
     await processJobs();
+    await vi.waitFor(() => expect(findJob('parse')).toBeDefined());
     expect(findJob('check')?.status).toBe('done');
 
     const parseJob = findJob('parse');
@@ -179,17 +197,14 @@ describe('processJobs: асинхронная работа', () => {
     });
     vi.mocked(parseImage).mockReturnValue(parsing);
 
-    let settled = false;
-    const iteration = processJobs().then(() => {
-      settled = true;
-    });
+    // processJobs запускает обработчик и сразу резолвится.
+    await processJobs();
 
     // Ждём, пока обработчик дойдёт до await parseImage.
     await vi.waitFor(() => expect(parseImage).toHaveBeenCalledTimes(1));
 
-    // Пока парсинг не завершён: processJobs не резолвится,
-    // джоба в processing, зависимая schedule-джоба ещё не создана.
-    expect(settled).toBe(false);
+    // Пока парсинг не завершён: джоба в processing,
+    // зависимая schedule-джоба ещё не создана.
     expect(parseJob?.status).toBe('processing');
     expect(jobsOfType('schedule')).toHaveLength(0);
 
@@ -198,20 +213,18 @@ describe('processJobs: асинхронная работа', () => {
 
     // Завершаем парсинг -> всё продолжается асинхронно.
     resolveParsing(parsedSchedule);
-    await iteration;
+    await vi.waitFor(() => expect(parseJob?.status).toBe('done'));
 
-    expect(settled).toBe(true);
-    expect(parseJob?.status).toBe('done');
     expect(parseJob?.finishedAt).toEqual(expect.any(Number));
-    expect(jobsOfType('schedule')).toHaveLength(1);
+    await vi.waitFor(() => expect(jobsOfType('schedule')).toHaveLength(1));
   });
 
-  it('обрабатывает джобы последовательно: следующая не начинается, пока не завершилась предыдущая', async () => {
+  it('запускает готовые джобы параллельно, не дожидаясь друг друга', async () => {
     // Два файла -> две check-джобы -> две parse-джобы.
     await processImage('a.webp');
     await processImage('b.webp');
     await processJobs(); // первая итерация: обе check-джобы -> две parse-джобы
-    expect(jobsOfType('parse')).toHaveLength(2);
+    await vi.waitFor(() => expect(jobsOfType('parse')).toHaveLength(2));
 
     const started: ParseJobDto[] = [];
     const pendingResolvers: Array<(value: ParsedScheduleDto) => void> = [];
@@ -222,22 +235,19 @@ describe('processJobs: асинхронная работа', () => {
       })
     );
 
-    const iteration = processJobs();
+    await processJobs();
 
-    // Первая parse-джоба запустилась, вторая ещё не началась.
-    await vi.waitFor(() => expect(started).toHaveLength(1));
-
-    // Разрешаем первую — только тогда начинается вторая.
-    pendingResolvers[0](parsedSchedule);
+    // Обе parse-джобы запустились, не дожидаясь завершения друг друга.
     await vi.waitFor(() => expect(started).toHaveLength(2));
 
+    pendingResolvers[0](parsedSchedule);
     pendingResolvers[1](parsedSchedule);
-    await iteration;
 
-    expect(jobsOfType('parse').every((job) => job.status === 'done')).toBe(true);
-    // schedule-джобы для обоих файлов созданы в рамках той же итерации
-    // (по одной на каждую завершённую parse-джобу).
-    expect(jobsOfType('schedule')).toHaveLength(2);
+    await vi.waitFor(() =>
+      expect(jobsOfType('parse').every((job) => job.status === 'done')).toBe(true)
+    );
+    // schedule-джобы для обоих файлов созданы (по одной на каждую parse-джобу).
+    await vi.waitFor(() => expect(jobsOfType('schedule')).toHaveLength(2));
   });
 
   it('джоба со startAt в будущем не обрабатывается до наступления времени', async () => {
@@ -256,6 +266,7 @@ describe('processJobs: асинхронная работа', () => {
     await processImage(FILE_NAME);
 
     await processJobs(); // check -> создаёт parse, но в этой же итерации его не берёт
+    await vi.waitFor(() => expect(findJob('parse')).toBeDefined());
 
     expect(parseImage).not.toHaveBeenCalled();
     expect(findJob('parse')?.status).toBe('new');
@@ -373,6 +384,7 @@ describe('processParseJob (через processJobs)', () => {
   it('при недоступной модели не вызывает parseImage, джоба -> pending и ждёт следующей итерации', async () => {
     await processImage(FILE_NAME);
     await processJobs(); // check -> parse
+    await vi.waitFor(() => expect(findJob('parse')).toBeDefined());
 
     const parseJob = findJob('parse') as ParseJobDto;
     const nearestAvailableTime = Date.now() + 60_000;
@@ -381,6 +393,7 @@ describe('processParseJob (через processJobs)', () => {
     vi.mocked(geminiBalancer.getNearestAvailableTime).mockReturnValue(nearestAvailableTime);
 
     await processJobs(); // попытка parse без доступной модели
+    await vi.waitFor(() => expect(parseJob.status).toBe('pending'));
 
     expect(parseImage).not.toHaveBeenCalled();
     expect(parseJob.status).toBe('pending'); // не done и не error
@@ -409,10 +422,13 @@ describe('processParseJob (через processJobs)', () => {
 
     await processImage(FILE_NAME);
     await processJobs(); // check -> parse
+    await vi.waitFor(() => expect(findJob('parse')).toBeDefined());
 
     const originalParse = findJob('parse') as ParseJobDto;
 
     await processJobs(); // parse attempt 0 падает -> error + restart
+    await vi.waitFor(() => expect(originalParse.status).toBe('error'));
+    await vi.waitFor(() => expect(jobsOfType('parse')).toHaveLength(2));
 
     // Исходная джоба остаётся в БД в error, не переиспользуется.
     expect(originalParse.status).toBe('error');

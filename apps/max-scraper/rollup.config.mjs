@@ -12,7 +12,7 @@ const DEV_URL = 'http://127.0.0.1:8788/max_scraper.user.js';
  * Базовый URL API, вшивается в юзерскрипт при сборке (в браузере нет process.env).
  * Хост добавляется в метаблок как @connect, иначе Tampermonkey не пустит запросы.
  */
-const API_URL = process.env.PARSER_API_URL ?? 'http://localhost:3000';
+const API_URL = (process.env.PARSER_API_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
 const API_HOST = new URL(API_URL).hostname;
 
 /** Подстановка process.env.PARSER_API_URL в бандл. */

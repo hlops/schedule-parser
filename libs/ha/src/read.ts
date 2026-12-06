@@ -1,8 +1,7 @@
 import { CalendarEventDto } from '@schedule-parser/shared';
 import dayjs from 'dayjs';
 import { HaCalendarEvent } from './types';
-
-const HA_URL = "http://192.168.31.210:8123";
+import { haFetch } from './config';
 
 export async function getEventsForDate(
   entityId: string,
@@ -11,17 +10,16 @@ export async function getEventsForDate(
   // Границы дня: от 00:00 до 23:59:59
   const start = dayjs(date).startOf('day').toISOString();
   const end = dayjs(date).endOf('day').toISOString();
+  const query = new URLSearchParams({ start, end });
 
-  const url = new URL(`${HA_URL}/api/calendars/${entityId}`);
-  url.searchParams.set('start', start);
-  url.searchParams.set('end', end);
-
-  const res = await fetch(url.toString(), {
-    headers: {
-      Authorization: `Bearer ${process.env['HA_TOKEN']}`,
-      'Content-Type': 'application/json'
+  const res = await haFetch(
+    `/api/calendars/${encodeURIComponent(entityId)}?${query.toString()}`,
+    {
+      headers: {
+        'Content-Type': 'application/json'
+      }
     }
-  });
+  );
 
   if (!res.ok) {
     throw new Error(`HA calendar read failed: ${res.status} ${res.statusText}`);

@@ -16,7 +16,12 @@ export default fp(async function(fastify: FastifyInstance) {
     prefix: '/uploads/',
     // Скрываем служебные файлы (например, временные `.tmp-*` при загрузке)
     dotfiles: 'ignore',
-    index: false
+    index: false,
+    setHeaders(reply) {
+      // Имена файлов — content-hash, поэтому содержимое никогда не меняется.
+      reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+      reply.header('X-Content-Type-Options', 'nosniff');
+    }
   });
 });
 

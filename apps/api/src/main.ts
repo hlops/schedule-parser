@@ -16,15 +16,13 @@ const server = Fastify({
 // Register your application as a normal plugin.
 server.register(app);
 
-// Start listening.
-server.listen({ port, host }, (err) => {
-  if (err) {
-    server.log.error(err);
-    process.exit(1);
-  } else {
-    console.log(`[ ready ] http://${host}:${port}`);
-  }
-});
+async function start(): Promise<void> {
+  // Каталог загрузок должен существовать до первого запроса, иначе первая
+  // же загрузка упадёт с ENOENT.
+  await mkdir(UPLOADS_DIR, { recursive: true });
+  await server.listen({ port, host });
+  console.log(`[ ready ] http://${host}:${port}`);
+}
 
 // Graceful shutdown
 const shutdown = async (signal: string) => {
@@ -33,7 +31,10 @@ const shutdown = async (signal: string) => {
   process.exit(0);
 };
 
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
 
-mkdir(UPLOADS_DIR, { recursive: true }).catch(console.error);
+void start().catch((err) => {
+  server.log.error(err);
+  process.exit(1);
+});

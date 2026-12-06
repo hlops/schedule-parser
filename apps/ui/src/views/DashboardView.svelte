@@ -1,11 +1,12 @@
 <script lang="ts">
-  import ky from 'ky';
   import { type DashboardDto, type ModelsStatisticsDto, type ModelStatisticsDto } from '@schedule-parser/shared';
   import { scaleOrdinal } from 'd3-scale';
   import { BarChart, Legend, PieChart } from 'layerchart';
   import 'layerchart/core.css';
+  import { api } from '../api';
+  import UploadFile from '../controls/UploadFile.svelte';
 
-  const dashboard = $derived(ky.get('api/dashboard').json<DashboardDto>());
+  const dashboard = $derived(api.get('api/dashboard').json<DashboardDto>());
 
   interface TokenMetric {
     id: string;
@@ -87,6 +88,16 @@
       {#if rows.length === 0}
         <p class="m-0 text-[#777]">Нет данных по моделям</p>
       {:else}
+
+        <div class="charts">
+          <section class="chart">
+            <h3 class="m-0 mb-2">Загрузка</h3>
+            <div class="pie">
+              <UploadFile />
+            </div>
+          </section>
+        </div>
+
         <div class="charts">
           <section class="chart">
             <h3 class="m-0 mb-2">Обращения</h3>
@@ -151,6 +162,7 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
+    margin-bottom: 24px;
   }
 
   .pies {

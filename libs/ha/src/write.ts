@@ -1,6 +1,5 @@
 import { CalendarEventDto } from '@schedule-parser/shared';
-
-const HA_URL = 'http://192.168.31.210:8123';
+import { haFetch } from './config';
 
 export const createEvent = async (
   entityId: string,
@@ -10,17 +9,15 @@ export const createEvent = async (
     entity_id: entityId,
     summary: event.summary,
     // HA требует либо пару start_date_time/end_date_time, либо пару start_date/end_date
-    // [citation:3][citation:9]
     start_date_time: event.start_date_time,
     end_date_time: event.end_date_time,
     ...(event.location && { location: event.location }),
     ...(event.description && { description: event.description })
   };
 
-  const res = await fetch(`${HA_URL}/api/services/calendar/create_event`, {
+  const res = await haFetch('/api/services/calendar/create_event', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${process.env['HA_TOKEN']}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(payload)
@@ -42,10 +39,9 @@ export const redrawScript = async (): Promise<void> => {
     }
   };
 
-  const res = await fetch(`${HA_URL}/api/services/script/turn_on`, {
+  const res = await haFetch('/api/services/script/turn_on', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${process.env['HA_TOKEN']}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(payload)

@@ -11,8 +11,9 @@ const isRetryDelayError = (error?: unknown): error is RetryDelayError => {
 const getRetryDelay = (error?: unknown) => {
   if (isRetryDelayError(error)) {
     const retryDelay = error.details.find((item) => item['@type'] === 'type.googleapis.com/google.rpc.RetryInfo')?.retryDelay;
+    const seconds = retryDelay ? Number.parseFloat(retryDelay) : Number.NaN;
 
-    return retryDelay ? Number.parseInt(retryDelay) : undefined;
+    return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
   }
 
   return undefined;

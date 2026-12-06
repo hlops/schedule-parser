@@ -112,12 +112,26 @@ export function createJobsStore(options: JobsStoreOptions = {}) {
       return jobs;
     },
     async restart(id: string) {
-      const newId = (await fetchFn(`${baseUrl}/api/jobs/restart/${id}`, { method: 'PUT' })).text();
+      const response = await fetchFn(`${baseUrl}/api/jobs/restart/${encodeURIComponent(id)}`, { method: 'PUT' });
+
+      if (!response.ok) {
+        error = `PUT /api/jobs/restart → ${response.status} ${response.statusText}`.trim();
+        return undefined;
+      }
+
+      const newId = await response.text();
       await this.load();
       return newId;
     },
     async createSchedule(id: string) {
-      const newId = (await fetchFn(`${baseUrl}/api/jobs/createSchedule/${id}`, { method: 'PUT' })).text();
+      const response = await fetchFn(`${baseUrl}/api/jobs/createSchedule/${encodeURIComponent(id)}`, { method: 'PUT' });
+
+      if (!response.ok) {
+        error = `PUT /api/jobs/createSchedule → ${response.status} ${response.statusText}`.trim();
+        return undefined;
+      }
+
+      const newId = await response.text();
       await this.load();
       return newId;
     },

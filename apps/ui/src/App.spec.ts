@@ -1,7 +1,25 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
 import { DEFAULT_TAB, TABS } from './tabs';
+
+/** Заглушка API: вьюхи при монтировании сразу ходят за данными. */
+const stubApi = () => {
+	const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+		const url = String(input);
+		const body = url.includes('/api/dashboard')
+			? { jobs: { jobs: {} }, models: {} }
+			: { pages: [], total: 0 };
+
+		return new Response(JSON.stringify(body), {
+			status: 200,
+			headers: { 'Content-Type': 'application/json' }
+		});
+	});
+
+	vi.stubGlobal('fetch', fetchMock);
+	return fetchMock;
+};
 
 const tabLabels = () =>
 	screen.getAllByRole('tab').map((tab) => tab.textContent?.trim());
@@ -26,6 +44,11 @@ describe('App', () => {
 	// URL — источник истины для активной вкладки, поэтому каждый тест начинается с корня
 	beforeEach(() => {
 		window.history.replaceState(null, '', '/');
+		stubApi();
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
 	});
 
 	it('рендерит три таба: дашборд, джобы, логи', () => {

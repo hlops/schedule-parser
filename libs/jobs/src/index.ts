@@ -12,19 +12,60 @@ import { createParseJob, processParseJob } from './parse';
 import { createChainedUploadJob, createScheduleJob, processScheduleJob } from './schedule';
 import { processUploadJob } from './upload';
 import { restartJob, saveJobs } from './job';
+import { extractParsedSchedule } from '@schedule-parser/gemini';
 
 /**
  * Функция процессинга картинки, стартующая цепочку джобов.
  *
  * @param fileName - Имя файла.
  */
-export async function processImage(fileName: string): Promise<void> {
-  const db = await getDb();
+// Защита от гонки: два параллельных запроса на одну картинку не должны
+// создать две check-джобы (проверка в БД и запись в неё не атомарны).
+const filesBeingRegistered = new Set<string>();
 
-  if (Object.values(db.data.jobs).some((job) => job.fileName === fileName)) {
-    throw new Error(`Job ${fileName} already exists.`);
+/** Повторная регистрация файла — не ошибка сервера, а идемпотентный ответ. */
+export class JobAlreadyExistsError extends Error {
+  constructor(fileName: string) {
+    super(`Job ${fileName} already exists.`);
+    this.name = 'JobAlreadyExistsError';
   }
-  await saveJobs(createCheckJob(fileName));
+}
+
+export async function processImage(fileName: string): Promise<void> {
+  if (filesBeingRegistered.has(fileName)) {
+    throw new JobAlreadyExistsError(fileName);
+  }
+
+  filesBeingRegistered.add(fileName);
+
+  try {
+    const db = await getDb();
+
+    if (Object.values(db.data.jobs).some((job) => job.fileName === fileName)) {
+      throw new JobAlreadyExistsError(fileName);
+    }
+
+    await saveJobs(createCheckJob(fileName));
+  } finally {
+    filesBeingRegistered.delete(fileName);
+  }
+}
+
+/**
+ * Создаёт schedule-джобу из уже успешно распознанного parse-джоба.
+ * Не обращается к Gemini: расписание берётся из сохранённого ответа.
+ */
+export async function createScheduleFromParseJob(job: ParseJobDto): Promise<string> {
+  const parsed = extractParsedSchedule(job.response);
+
+  if (!parsed) {
+    throw new Error('В результатах парсинга нет валидного расписания');
+  }
+
+  const scheduleJob = createScheduleJob(job, parsed);
+  await saveJobs(scheduleJob);
+
+  return scheduleJob.id;
 }
 
 const processJob = (job: Job) => {
@@ -95,12 +136,12 @@ let isFirstIteration = true;
 
 /** Обрабатывает все задачи, готовые к запуску (status: 'new' и startAt <= now) */
 export const processJobs = async (): Promise<void> => {
-  const now = Date.now();
-  const permittedStates = isFirstIteration ? ['new', 'processing', 'pending'] : ['new', 'pending'];
-  isFirstIteration = false;
-  const readyJobs = Object.values((await getDb()).data.jobs).filter(job => permittedStates.includes(job.status) && job.startAt <= now);
+    const now = Date.now();
+    const permittedStates = isFirstIteration ? ['new', 'processing', 'pending'] : ['new', 'pending'];
+    isFirstIteration = false;
+    const readyJobs = Object.values((await getDb()).data.jobs).filter(job => permittedStates.includes(job.status) && job.startAt <= now);
 
-  for (const job of readyJobs) {
+    for (const job of readyJobs) {
     // не дожидаемся завершения джобов
     processReadyJob(job).catch(console.error);
   }

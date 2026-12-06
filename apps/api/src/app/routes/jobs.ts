@@ -1,9 +1,9 @@
 import { getDb } from '@schedule-parser/db';
 import { FastifyTypeBox } from '../types';
 import { getPage } from '../utils/common';
-import { AnyJobDtoSchema, JobDto, JobDtoSchema, PageDtoSchema, PageQueryDtoSchema } from '@schedule-parser/shared';
+import { AnyJobDtoSchema, JobDto, JobDtoSchema, PageDtoSchema, PageQueryDtoSchema, ParseJobDto } from '@schedule-parser/shared';
 import { Type } from '@sinclair/typebox';
-import { restartJob } from '@schedule-parser/jobs';
+import { createScheduleFromParseJob, restartJob } from '@schedule-parser/jobs';
 
 export default async function(fastify: FastifyTypeBox) {
   fastify.get('/api/jobs/all', {
@@ -71,7 +71,7 @@ export default async function(fastify: FastifyTypeBox) {
     const job = Object.values(db.data.jobs).find(v => v.id === id);
 
     if (!job) {
-      response.status(404).send({ message: 'Job not found' });
+      return response.status(404).send({ message: 'Job not found' });
     }
 
     return job;
@@ -97,28 +97,28 @@ export default async function(fastify: FastifyTypeBox) {
     const job = Object.values(db.data.jobs).find((job) => job.id === request.params.jobId);
 
     if (!job) {
-      response.status(404).send({ message: 'Not found' });
+      return response.status(404).send({ message: 'Not found' });
     }
 
     if (job.type !== 'upload' && job.status !== 'error') {
-      response.status(409).send({ message: 'Invalid job status' });
+      return response.status(409).send({ message: 'Invalid job status' });
     }
 
     try {
       return await restartJob(job);
     } catch (e) {
-      response.status(500).send({ message: e.message });
+      return response.status(500).send({ message: e instanceof Error ? e.message : String(e) });
     }
   });
 
   fastify.put('/api/jobs/createSchedule/:jobId', {
     schema: {
-      description: 'create createSchedule job',
+      description: 'create schedule job from a successfully parsed image',
       params: Type.Object({
         jobId: Type.String()
       }),
       tags: ['dictionary', 'restart'],
-      summary: 'restart job',
+      summary: 'create schedule job',
       response: {
         200: Type.String(),
         400: Type.Object({ message: Type.String() }),
@@ -131,21 +131,33 @@ export default async function(fastify: FastifyTypeBox) {
     const job = Object.values(db.data.jobs).find(({ id }) => id === request.params.jobId);
 
     if (!job) {
-      response.status(404).send({ message: 'Not found' });
+      return response.status(404).send({ message: 'Not found' });
     }
 
-    if (job.status !== 'done') {
-      response.status(409).send({ message: 'Invalid job status' });
+    if (job.type !== 'parse' || job.status !== 'done') {
+      return response.status(409).send({ message: 'Invalid job status' });
     }
 
-    if (Object.values(db.data.jobs).find(({ type, fileName }) => fileName === job.fileName && type === 'schedule')) {
-      response.status(409).send({ message: 'Schedule already exists' });
+    const existingSchedule = Object.values(db.data.jobs)
+      .find(({ type, fileName }) => fileName === job.fileName && type === 'schedule');
+
+    if (existingSchedule) {
+      // Неудачную загрузку расписания можно перезапустить, успешную — нет.
+      if (existingSchedule.status === 'error') {
+        try {
+          return await restartJob(existingSchedule);
+        } catch (e) {
+          return response.status(400).send({ message: e instanceof Error ? e.message : String(e) });
+        }
+      }
+
+      return response.status(409).send({ message: 'Schedule already exists' });
     }
 
     try {
-      return await restartJob(job);
+      return await createScheduleFromParseJob(job as ParseJobDto);
     } catch (e) {
-      response.status(400).send({ message: e.message });
+      return response.status(400).send({ message: e instanceof Error ? e.message : String(e) });
     }
   });
 }

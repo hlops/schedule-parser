@@ -22,12 +22,17 @@ export const parseImage = async (job: ParseJobDto): Promise<ParsedScheduleDto> =
   const filePath = join(UPLOADS_DIR, job.fileName);
 
   const apiKey = process.env['GEMINI_API_KEY'];
-  const proxyUrl = process.env['GEMINI_PROXY_URL'];
-  const url = `${proxyUrl}/v1beta/models/${job.model}:generateContent`;
+  const proxyUrl = process.env['GEMINI_PROXY_URL']?.replace(/\/+$/, '');
 
   if (!apiKey) {
     throw new Error('No api key found.');
   }
+
+  if (!proxyUrl) {
+    throw new Error('GEMINI_PROXY_URL не задан.');
+  }
+
+  const url = `${proxyUrl}/v1beta/models/${job.model}:generateContent`;
 
   let buffer: Buffer;
   try {
@@ -65,13 +70,20 @@ export const parseImage = async (job: ParseJobDto): Promise<ParsedScheduleDto> =
     }
   };
 
+  const timeoutCandidate = Number(process.env['GEMINI_TIMEOUT_MS']);
+  const timeoutMs = Number.isFinite(timeoutCandidate) && timeoutCandidate > 0
+    ? timeoutCandidate
+    : 120_000;
+
   const response: Response = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
+    // Не позволяем джобе зависнуть навсегда, если прокси/Gemini не отвечает.
+    signal: AbortSignal.timeout(timeoutMs)
   });
 
   const text = await response.text();
@@ -133,6 +145,30 @@ export const parseImage = async (job: ParseJobDto): Promise<ParsedScheduleDto> =
   }
 
   return JSON.parse(json.candidates[0].content.parts[0].text);
+};
+
+/**
+ * Достаёт и валидирует расписание из уже сохранённого ответа Gemini.
+ * Нужно для повторного создания schedule-джобы без обращения к Gemini.
+ */
+export const extractParsedSchedule = (
+  response?: string | GeminiResponse
+): ParsedScheduleDto | undefined => {
+  if (!response || typeof response === 'string') {
+    return undefined;
+  }
+
+  const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) {
+    return undefined;
+  }
+
+  try {
+    const json = JSON.parse(text);
+    return Value.Check(ParsedScheduleDtoSchema, json) ? json : undefined;
+  } catch {
+    return undefined;
+  }
 };
 
 export { geminiBalancer } from './balancer';

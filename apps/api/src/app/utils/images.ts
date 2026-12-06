@@ -1,7 +1,7 @@
 import type { FastifyReply } from 'fastify';
 import { createHash, type Hash } from 'node:crypto';
 import { join } from 'node:path';
-import { processImage } from '@schedule-parser/jobs';
+import { JobAlreadyExistsError, processImage } from '@schedule-parser/jobs';
 import { ALLOWED_IMAGE_MIMES, MAX_IMAGE_SIZE_BYTES, UPLOADS_DIR } from '@schedule-parser/shared';
 
 // Длина короткого хэша, который используется как идентификатор изображения и задачи
@@ -53,10 +53,14 @@ export function getImagePath(fileName: string): string {
 export async function sendImageJobResponse(fileName: string, reply: FastifyReply) {
   try {
     await processImage(fileName);
-  } catch {
-    // Задача успела появиться параллельно
-    return reply.code(200).send({ hash: fileName});
-  }
+    return reply.code(201).send({ hash: fileName });
+  } catch (error) {
+    // Повторная загрузка того же файла — это не ошибка: возвращаем 200.
+    // Любую другую ошибку (например, сбой записи в БД) пробрасываем наверх.
+    if (error instanceof JobAlreadyExistsError) {
+      return reply.code(200).send({ hash: fileName });
+    }
 
-  return reply.code(201).send({ hash: fileName });
+    throw error;
+  }
 }

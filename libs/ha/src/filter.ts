@@ -1,11 +1,13 @@
 import type { CalendarEventDto } from '@schedule-parser/shared';
 
 /**
- * Приводит дату-время к формату "YYYY-MM-DDTHH:MM:SS" без таймзоны.
- * Отрезает всё после секунд, чтобы "T08:30:00+07:00" и "T08:30:00" совпали.
+ * Приводит дату-время к миллисекундам. Смещение таймзоны из ответа HA
+ * отрезается в `read.ts`, поэтому обе сравниваемые стороны — локальное
+ * время без зоны.
  */
 function toComparableTimestamp(value: string): number {
-  return new Date(value).getMilliseconds();
+  const timestamp = new Date(value).getTime();
+  return Number.isNaN(timestamp) ? 0 : timestamp;
 }
 
 /**

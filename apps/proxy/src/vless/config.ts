@@ -43,7 +43,7 @@ export function parseVlessUrl(raw: string): VlessConfig {
   const uuid = decodeURIComponent(url.username);
   uuidToBuffer(uuid);
 
-  const address = url.hostname.replace(/^\[|\]$/g, '');
+  const address = url.hostname.replace(/^\[|]$/g, '');
   if (!address) {
     throw new Error('VLESS_URL не содержит адрес сервера');
   }

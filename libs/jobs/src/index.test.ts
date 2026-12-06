@@ -25,11 +25,23 @@ const createMockJob = (overrides: Partial<Job> = {}): Job => ({
   ...overrides,
 });
 
-beforeEach(() => {
+/**
+ * processJobs запускает обработчики в фоне и резолвится, не дожидаясь их.
+ * Поэтому результат проверяем через ожидание нужного состояния.
+ */
+const waitForStatus = (job: Job, status: Job['status']) =>
+  vi.waitFor(() => expect(job.status).toBe(status));
+
+beforeEach(async () => {
   vi.resetAllMocks();
   mockDb.data.jobs = {};
   (getDb as ReturnType<typeof vi.fn>).mockResolvedValue(mockDb);
   vi.mocked(processCheckJob).mockResolvedValue(true);
+
+  // «Сжигаем» первую итерацию на пустой БД: приложение на первом вызове
+  // дополнительно подхватывает зависшие processing-джобы, а тесты ниже
+  // проверяют обычный режим обработки.
+  await processJobs();
 });
 
 describe('processJobs race condition fix', () => {
@@ -70,11 +82,11 @@ describe('processJobs race condition fix', () => {
     mockDb.data.jobs[newJob.id] = newJob;
 
     await processJobs();
+    await waitForStatus(newJob, 'done');
 
-    expect(newJob.status).toBe('done');
     expect(newJob.finishedAt).toBeDefined();
     expect(processCheckJob).toHaveBeenCalledWith(newJob);
-    expect(mockDb.write).toHaveBeenCalled();
+    await vi.waitFor(() => expect(mockDb.write).toHaveBeenCalled());
   });
 
   it('не перезаписывает статус done если джоб уже завершён', async () => {
@@ -83,12 +95,12 @@ describe('processJobs race condition fix', () => {
 
     // Первый вызов завершает джоб
     await processJobs();
-    expect(job.status).toBe('done');
+    await waitForStatus(job, 'done');
 
     // Повторный вызов — джоб должен остаться done, не быть перезаписанным в processing
     await processJobs();
+    await waitForStatus(job, 'done');
 
-    expect(job.status).toBe('done');
     expect(processCheckJob).toHaveBeenCalledTimes(1);
   });
 
@@ -102,12 +114,12 @@ describe('processJobs race condition fix', () => {
     mockDb.data.jobs[errorJob.id] = errorJob;
 
     await processJobs();
+    await waitForStatus(newJob, 'done');
 
-    expect(newJob.status).toBe('done');
     expect(doneJob.status).toBe('done');
     expect(errorJob.status).toBe('error');
     expect(processCheckJob).toHaveBeenCalledTimes(1);
     expect(processCheckJob).toHaveBeenCalledWith(newJob);
-    expect(mockDb.write).toHaveBeenCalled();
+    await vi.waitFor(() => expect(mockDb.write).toHaveBeenCalled());
   });
 });

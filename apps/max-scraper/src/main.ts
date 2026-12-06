@@ -10,4 +10,6 @@ async function main(): Promise<void> {
 
 void main().catch(logError);
 
+// чистим кеш при старте, чтобы повторно отправлять уже загруженные картинки после рефреша страницы,
+// второй раз в базу они не добавятся
 GM_deleteValues(GM_listValues());

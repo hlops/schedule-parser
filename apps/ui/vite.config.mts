@@ -10,7 +10,7 @@ const apiProxy = {
     target: process.env.API_URL ?? 'http://localhost:3000',
     changeOrigin: true
   },
-  '/upload': {
+  '/uploads': {
     target: process.env.API_URL ?? 'http://localhost:3000',
     changeOrigin: true
   }

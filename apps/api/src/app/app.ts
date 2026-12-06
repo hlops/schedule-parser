@@ -28,5 +28,13 @@ export async function app(fastify: FastifyInstance, opts: AppOptions) {
   });
 
   // start
-  setInterval(processJobs, 2*1000);
+  const timer = setInterval(() => {
+    processJobs().catch((error) => fastify.log.error({ err: error }, 'processJobs failed'));
+  }, 2 * 1000);
+
+  // Не оставляем таймер жить после закрытия приложения (важно для тестов и
+  // корректного graceful shutdown).
+  fastify.addHook('onClose', async () => {
+    clearInterval(timer);
+  });
 }

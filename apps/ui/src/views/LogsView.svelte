@@ -1,17 +1,17 @@
 <script lang="ts">
-  import ky from 'ky';
   import type { JobDto, PageDto } from '@schedule-parser/shared';
   import dayjs from 'dayjs';
   import RelativeTime from 'dayjs/plugin/relativeTime';
   import { p } from '../router';
   import type { ParseJob } from '@schedule-parser/db';
   import Pagination from '../controls/Pagination.svelte';
+  import { api } from '../api';
 
   dayjs.extend(RelativeTime);
 
   let currentPage = $state(1);
   let pageSize = 25;
-  const jobsPromise = $derived(ky.get('api/jobs/all', {
+  const jobsPromise = $derived(api.get('api/jobs/all', {
     searchParams: {
       from: (currentPage - 1) * pageSize,
       pageSize
@@ -26,7 +26,7 @@
   <wired-card>
     {#await jobsPromise}
     {:then jobs}
-      <h2 class="m-0 mb-3">Джобы ({jobs.total})</h2>
+      <h2 class="m-0 mb-3">Логи ({jobs.total})</h2>
       <table class="w-full">
         <thead>
         <tr class="text-center">

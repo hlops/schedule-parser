@@ -15,16 +15,23 @@ export const createJob = (job: Pick<JobDto, 'fileName' | 'type'>, type?: JobDto[
 export const restartJob = async (oldJob: JobDto): Promise<string> => {
   const newJob = { ...createJob(oldJob) };
   if (newJob.type === 'parse') {
-    (newJob as ParseJobDto).parseAttempt = (oldJob as ParseJobDto).parseAttempt + 1;
+    (newJob as ParseJobDto).parseAttempt = ((oldJob as ParseJobDto).parseAttempt ?? 0) + 1;
   } else if (newJob.type === 'upload') {
     (newJob as CalendarJobDto).date = (oldJob as CalendarJobDto).date;
     (newJob as CalendarJobDto).calendarId = (oldJob as CalendarJobDto).calendarId;
-    (newJob as CalendarJobDto).events = [...(oldJob as CalendarJobDto).events];
+    (newJob as CalendarJobDto).events = [...((oldJob as CalendarJobDto).events ?? [])];
   }
 
   await saveJobs(newJob);
   return newJob.id;
 };
+
+/**
+ * lowdb пишет весь JSON-файл целиком. Параллельные `write()` могут
+ * перезаписать более свежие данные устаревшим снимком, поэтому записи
+ * выстраиваем в очередь и дожидаемся каждой.
+ */
+let writeQueue: Promise<unknown> = Promise.resolve();
 
 export const saveJobs = async (...jobs: Job[]) => {
   const db = await getDb();
@@ -38,6 +45,9 @@ export const saveJobs = async (...jobs: Job[]) => {
   }
 
   if (wasModified) {
-    await db.write();
+    const write = writeQueue.then(() => db.write());
+    // Очередь не должна «отравляться» после ошибки одной записи.
+    writeQueue = write.catch(() => undefined);
+    await write;
   }
 };

@@ -8,7 +8,7 @@
   "license": "MIT",
   "match": "https://web.max.ru/*",
   "run-at": "document-idle",
-  "downloadURL": "http,://127.0.0.1:8788/max_scraper.user.js",
+  "downloadURL": "http://127.0.0.1:8788/max_scraper.user.js",
   "updateURL": "http://127.0.0.1:8788/max_scraper.user.js",
   "grant": [
     "GM_xmlhttpRequest",

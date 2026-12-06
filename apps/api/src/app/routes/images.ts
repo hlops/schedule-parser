@@ -16,14 +16,37 @@ import { randomUUID } from 'node:crypto';
 import { pipeline } from 'stream/promises';
 import { createWriteStream } from 'node:fs';
 
+const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/**
+ * Декодирует base64-строку. `Buffer.from(..., 'base64')` не бросает на мусоре
+ * (он просто пропускает невалидные символы), поэтому проверяем строку сами.
+ */
+function decodeBase64Image(value: string): Buffer | null {
+  const normalized = value.replace(/\s+/g, '');
+
+  if (!normalized || normalized.length % 4 === 1) {
+    return null;
+  }
+
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+
+  if (!BASE64_PATTERN.test(padded)) {
+    return null;
+  }
+
+  return Buffer.from(padded, 'base64');
+}
+
 export default async function(fastify: FastifyInstance) {
   fastify.post('/api/images/base64', async (request, reply) => {
     const body = request.body as {
-      mimeType?: string;
-      base64Data?: string;
-    };
+      mimeType?: unknown;
+      base64Data?: unknown;
+    } | null;
 
-    const { mimeType, base64Data } = body;
+    const mimeType = typeof body?.mimeType === 'string' ? body.mimeType : undefined;
+    const base64Data = typeof body?.base64Data === 'string' ? body.base64Data : undefined;
 
     if (!mimeType || !base64Data) {
       return reply.code(400).send({ error: 'Нужны mimeType и base64Data' });
@@ -33,10 +56,15 @@ export default async function(fastify: FastifyInstance) {
       return reply.code(415).send(imageMimeTypeError(mimeType));
     }
 
-    let buffer: Buffer;
-    try {
-      buffer = Buffer.from(base64Data, 'base64');
-    } catch {
+    // Отсекаем заведомо слишком большую строку до декодирования, чтобы не
+    // выделять лишнюю память на 30-мегабайтное тело запроса.
+    if (base64Data.length > (MAX_IMAGE_SIZE_BYTES * 4) / 3 + 16) {
+      return reply.code(413).send(imageTooLargeError());
+    }
+
+    const buffer = decodeBase64Image(base64Data);
+
+    if (!buffer || buffer.byteLength === 0) {
       return reply.code(400).send({ error: 'Некорректный base64Data' });
     }
 
@@ -49,7 +77,12 @@ export default async function(fastify: FastifyInstance) {
     const fileName = getImageFilename(hash, mimeType);
 
     // Сохраняем файл: имя строится от хэша, поэтому повторная запись идемпотентна
-    await writeFile(getImagePath(fileName), buffer);
+    try {
+      await writeFile(getImagePath(fileName), buffer);
+    } catch (err) {
+      request.log.error({ err }, 'Не удалось сохранить изображение');
+      return reply.code(500).send({ error: 'Не удалось сохранить файл' });
+    }
 
     return sendImageJobResponse(fileName, reply);
   });
@@ -76,6 +109,11 @@ export default async function(fastify: FastifyInstance) {
     } catch (err) {
       request.log.error({ err }, 'Ошибка сохранения файла');
       await unlink(tmpPath).catch(console.error);
+
+      if (data.file.truncated || (err as { code?: string })?.code === 'FST_REQ_FILE_TOO_LARGE') {
+        return reply.code(413).send(imageTooLargeError());
+      }
+
       return reply.code(500).send({ error: 'Не удалось сохранить файл' });
     }
 
@@ -91,9 +129,10 @@ export default async function(fastify: FastifyInstance) {
     // Переименовываем tmp → финальное имя (атомарно)
     try {
       await rename(tmpPath, imagePath);
-    } catch (e) {
-      console.error(e);
+    } catch (err) {
+      request.log.error({ err }, 'Не удалось переименовать файл');
       await unlink(tmpPath).catch(console.error);
+      return reply.code(500).send({ error: 'Не удалось сохранить файл' });
     }
 
     return sendImageJobResponse(fileName, reply);
