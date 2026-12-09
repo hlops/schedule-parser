@@ -71,6 +71,13 @@ wired-item {
   font-size: 32px;
 }
 
+/* У wired-search-input внутри shadow DOM на :host жёстко задан
+   font-family: sans-serif, поэтому наследование шрифта из body не работает.
+   Правило из документа сильнее :host — явно возвращаем наследование Caveat. */
+wired-search-input {
+  font-family: inherit;
+}
+
 /* mwc-icon — иконки Material Symbols по лигатурам: в разметке пишется имя
    иконки текстом (`<mwc-icon>download</mwc-icon>`), а шрифт подменяет его
    глифом. Отдельного веб-компонента нет — тег стилизуется как обычный

@@ -1,9 +1,18 @@
 import { getDb } from '@schedule-parser/db';
 import { FastifyTypeBox } from '../types';
 import { getPage } from '../utils/common';
-import { AnyJobDtoSchema, JobDto, JobDtoSchema, PageDtoSchema, PageQueryDtoSchema, ParseJobDto } from '@schedule-parser/shared';
+import {
+  AnyJobDtoSchema,
+  JobDto,
+  JobDtoSchema,
+  JobsQueryDtoSchema,
+  PageDtoSchema,
+  PageQueryDtoSchema,
+  ParseJobDto
+} from '@schedule-parser/shared';
 import { Type } from '@sinclair/typebox';
 import { createScheduleFromParseJob, restartJob } from '@schedule-parser/jobs';
+import { createFieldsFilter } from '../utils/filters';
 
 export default async function(fastify: FastifyTypeBox) {
   fastify.get('/api/jobs/all', {
@@ -11,16 +20,16 @@ export default async function(fastify: FastifyTypeBox) {
       description: 'returns a list of all the available',
       tags: ['jobs', 'list'],
       summary: 'get available jobs',
-      querystring: PageQueryDtoSchema,
+      querystring: JobsQueryDtoSchema,
       response: {
         200: PageDtoSchema(AnyJobDtoSchema)
       }
     }
   }, async request => {
-    const { from, pageSize } = request.query;
+    const { from, pageSize, fileName, status, type } = request.query;
 
     const db = await getDb();
-    const reversed = Object.values(db.data.jobs).reverse();
+    const reversed = Object.values(db.data.jobs).filter(createFieldsFilter({ fileName, status, type }, {fileName: 'like'})).reverse();
     return getPage(reversed, from, pageSize);
   });
 

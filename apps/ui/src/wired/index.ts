@@ -12,7 +12,9 @@
 import 'wired-elements/lib/wired-button.js';
 import 'wired-elements/lib/wired-card.js';
 import 'wired-elements/lib/wired-checkbox.js';
+import 'wired-elements/lib/wired-combo.js';
 import 'wired-elements/lib/wired-divider.js';
 import 'wired-elements/lib/wired-icon-button.js';
 import 'wired-elements/lib/wired-image.js';
 import 'wired-elements/lib/wired-item.js';
+import 'wired-elements/lib/wired-search-input';

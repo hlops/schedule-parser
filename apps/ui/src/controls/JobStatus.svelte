@@ -2,24 +2,23 @@
   import type { JobDto } from '@schedule-parser/shared';
 
   interface JobStatusProps {
-    jobs: JobDto[];
-    type: JobDto['type']
+    status?: JobDto['status'];
+    link?: string;
   }
 
-  const { jobs, type }: JobStatusProps = $props();
-  const job = $derived(jobs.filter(job => job.type == type).at(-1));
+  const { status, link }: JobStatusProps = $props();
 </script>
 
-<div>
-  {#if job?.status === 'new'}
+<a href={link}>
+  {#if status === 'new'}
     <mwc-icon class="">circle</mwc-icon>
-  {:else if job?.status === 'processing'}
+  {:else if status === 'processing'}
     <mwc-icon class="">schedule</mwc-icon>
-  {:else if job?.status === 'pending'}
+  {:else if status === 'pending'}
     <mwc-icon class="">run_circle</mwc-icon>
-  {:else if job?.status === 'done'}
+  {:else if status === 'done'}
     <mwc-icon class="text-green-700">check_circle</mwc-icon>
-  {:else if job?.status === 'error'}
-    <mwc-icon class="text-red-700 cursor-pointer" title={job.error}>error</mwc-icon>
+  {:else if status === 'error'}
+    <mwc-icon class="text-red-700" title="error">error</mwc-icon>
   {/if}
-</div>
+</a>

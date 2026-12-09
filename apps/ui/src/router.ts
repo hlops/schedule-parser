@@ -1,9 +1,10 @@
 import { createRouter } from 'sv-router';
 import DashboardView from './views/DashboardView.svelte';
 import JobView from './views/JobView.svelte';
+import UploadsView from './views/UploadsView.svelte';
 import JobsView from './views/JobsView.svelte';
-import LogsView from './views/LogsView.svelte';
 import NotFoundView from './views/NotFoundView.svelte';
+import { DEFAULT_TAB } from './tabs';
 
 /**
  * Единственная точка объявления маршрутов приложения.
@@ -16,20 +17,17 @@ import NotFoundView from './views/NotFoundView.svelte';
  * Значения ключей должны совпадать с `path` вкладок из `tabs.ts`.
  */
 export const { p, navigate, route } = createRouter({
-  // Верхнеуровневый beforeLoad срабатывает для любого совпадения,
-  // поэтому корень `/` переводим на вкладку по умолчанию (DEFAULT_TAB = 'jobs').
-  // `replace` — чтобы в истории не оседал лишний переход с `/`.
   hooks: {
     beforeLoad({ pathname }) {
       if (pathname === '/') {
-        throw navigate('/jobs', { replace: true });
+        throw navigate(`/${DEFAULT_TAB}`, { replace: true });
       }
     }
   },
   '/dashboard': DashboardView,
-  '/jobs': JobsView,
+  '/uploads': UploadsView,
   '/job': JobView,
-  '/logs': LogsView,
+  '/jobs': JobsView,
   // Заглушка для всех остальных адресов
   '*': NotFoundView
 });

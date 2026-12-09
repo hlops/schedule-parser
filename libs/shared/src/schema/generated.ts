@@ -201,7 +201,22 @@ export const JobDtoSchema = Type.Object({
   error: Type.Optional(Type.String()),
   startAt: Type.Number(),
   finishedAt: Type.Optional(Type.Number()),
+  parent: Type.Optional(Type.String()),
 });
+
+export const JobsQueryDtoSchema = Type.Intersect([
+  PageQueryDtoSchema,
+  Type.Partial(
+    Type.Pick(
+      JobDtoSchema,
+      Type.Union([
+        Type.Literal("fileName"),
+        Type.Literal("type"),
+        Type.Literal("status"),
+      ])
+    )
+  ),
+]);
 
 export const CheckJobDtoSchema = Type.Composite([
   JobDtoSchema,
@@ -253,6 +268,15 @@ export const CalendarJobDtoSchema = Type.Composite([
     events: Type.Array(CalendarEventDtoSchema),
   }),
 ]);
+
+export const ImageStatusDtoSchema = Type.Object({
+  fileName: Type.String(),
+  startAt: Type.Optional(Type.Number()),
+  states: Type.Record(
+    Type.String(),
+    Type.Index(JobDtoSchema, Type.Literal("status"))
+  ),
+});
 
 export const ModelTokenStatsDtoSchema = Type.Object({
   min: Type.Union([Type.Number(), Type.Null()]),

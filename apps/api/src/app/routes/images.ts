@@ -1,4 +1,3 @@
-import type { FastifyInstance } from 'fastify';
 import {
   createImageHasher,
   digestImageHash,
@@ -9,12 +8,22 @@ import {
   isAllowedImageMimeType,
   sendImageJobResponse
 } from '../utils/images';
-import { MAX_IMAGE_SIZE_BYTES, UPLOADS_DIR } from '@schedule-parser/shared';
+import {
+  ImageStatusDto,
+  ImageStatusDtoSchema,
+  MAX_IMAGE_SIZE_BYTES,
+  PageDtoSchema,
+  PageQueryDtoSchema,
+  UPLOADS_DIR
+} from '@schedule-parser/shared';
 import { rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { pipeline } from 'stream/promises';
 import { createWriteStream } from 'node:fs';
+import { getDb } from '@schedule-parser/db';
+import { getPage } from '../utils/common';
+import { FastifyTypeBox } from '../types';
 
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 
@@ -38,7 +47,45 @@ function decodeBase64Image(value: string): Buffer | null {
   return Buffer.from(padded, 'base64');
 }
 
-export default async function(fastify: FastifyInstance) {
+export default async function(fastify: FastifyTypeBox) {
+  fastify.get('/api/images', {
+      schema: {
+        description: 'returns a list of all the loaded files',
+        tags: ['images', 'list'],
+        summary: 'get loaded images',
+        querystring: PageQueryDtoSchema,
+        response: {
+          200: PageDtoSchema(ImageStatusDtoSchema)
+        }
+      }
+    }, async request => {
+      const { from, pageSize } = request.query;
+      const db = await getDb();
+
+      const jobs = Object.values(db.data.jobs).sort((a, b) => (a.startAt ?? Number.MAX_VALUE) - (b.startAt ?? Number.MAX_VALUE));
+      const jobsSet = jobs.reduce<Record<string, ImageStatusDto>>((acc, {
+        fileName,
+        type,
+        status,
+        startAt
+      }) => {
+        if (!acc[fileName]) {
+          acc[fileName] = {
+            fileName,
+            states: {},
+            startAt
+          };
+        }
+
+        acc[fileName].states[type] = status;
+        return acc;
+      }, {});
+
+
+      return getPage(Object.values(jobsSet).sort((a, b) => (b.startAt ?? Number.MAX_VALUE) - (a.startAt ?? Number.MAX_VALUE)), from, pageSize);
+    }
+  );
+
   fastify.post('/api/images/base64', async (request, reply) => {
     const body = request.body as {
       mimeType?: unknown;

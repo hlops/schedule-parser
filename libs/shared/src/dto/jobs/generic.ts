@@ -1,3 +1,5 @@
+import { PageQueryDto } from '../common';
+
 export interface JobDto {
   id: string;
   fileName: string;
@@ -8,3 +10,5 @@ export interface JobDto {
   finishedAt?: number;
   parent?: string;
 }
+
+export type JobsQueryDto = PageQueryDto & Partial<Pick<JobDto, 'fileName' | 'type' | 'status'>>

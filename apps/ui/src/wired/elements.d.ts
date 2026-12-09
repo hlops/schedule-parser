@@ -4,9 +4,7 @@
  * как неизвестные теги.
  * Свойства описаны по docs/ в пакете wired-elements.
  */
-import type { SvelteHTMLElements } from 'svelte/elements';
-
-type BaseElement = SvelteHTMLElements['div'];
+import type { SvelteHTMLElements as Base } from 'svelte/elements';
 
 type WithElevation = {
   elevation?: number;
@@ -14,18 +12,23 @@ type WithElevation = {
 
 declare module 'svelte/elements' {
 	export interface SvelteHTMLElements {
-		'wired-card': BaseElement & WithElevation & {
+		'wired-card': Base['div'] & WithElevation & {
 			fill?: string;
 		};
-		'wired-divider': BaseElement & WithElevation;
-		'wired-item': BaseElement & {
+		'wired-divider': Base['div'] & WithElevation;
+		'wired-item': Base['div'] & {
 			name?: string;
 			selected?: boolean;
 			value?: string;
 		};
-    'wired-icon-button': BaseElement & WithElevation;
-    'wired-image': SvelteHTMLElements['img'] & WithElevation;
-    'wired-button': SvelteHTMLElements['button'] & WithElevation;
-		'mwc-icon': BaseElement;
+    'wired-button': Base['button'] & WithElevation;
+    'wired-combo': Base['select'] & WithElevation & {
+      selected?: string;
+      onselected?: (e: CustomEvent<{ selected: string }>) => void;
+    };
+    'wired-icon-button': Base['div'] & WithElevation;
+    'wired-image': Base['img'] & WithElevation;
+    'wired-search-input': Base['input'] & WithElevation;
+		'mwc-icon': Base['div'];
 	}
 }
