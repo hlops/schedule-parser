@@ -1,4 +1,10 @@
-import { CalendarJobDto, JobDto, ParseJobDto } from '@schedule-parser/shared';
+import {
+  addJobToStatistics,
+  CalendarJobDto,
+  getOrCreateStatistics,
+  JobDto,
+  ParseJobDto
+} from '@schedule-parser/shared';
 import humanId from 'human-id';
 import { getDb, Job } from '@schedule-parser/db';
 
@@ -52,16 +58,23 @@ export const saveJobs = async (...jobs: Job[]) => {
   }
 };
 
-/** Удаляет подходящие под предикат джобы и сериализует запись в БД. */
+/**
+ * Удаляет подходящие под предикат джобы и сериализует запись в БД.
+ *
+ * Перед удалением статистика джобов накапливается в `db.data.statistics`,
+ * чтобы дашборд не терял данные об уже удалённых джобах.
+ */
 export const deleteJobs = async (
   predicate: (job: Job) => boolean,
   existingDb?: Awaited<ReturnType<typeof getDb>>
 ): Promise<string[]> => {
   const db = existingDb ?? await getDb();
+  const statistics = getOrCreateStatistics(db.data);
   const deletedIds: string[] = [];
 
   for (const [id, job] of Object.entries(db.data.jobs)) {
     if (predicate(job)) {
+      addJobToStatistics(statistics, job);
       delete db.data.jobs[id];
       deletedIds.push(id);
     }

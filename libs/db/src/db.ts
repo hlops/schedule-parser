@@ -4,11 +4,17 @@ import { join } from 'node:path';
 // todo
 import { DB_DIR } from '@schedule-parser/shared';
 import { mkdir } from 'node:fs/promises';
+import { createStatistics, getOrCreateStatistics, Statistics } from '@schedule-parser/shared';
 import { Job } from './entities';
 
 // Типы для вашей БД
 export interface Data {
   jobs: Record<string, Job>;
+  /**
+   * Накопленная статистика по удалённым джобам.
+   * В старых файлах БД поле может отсутствовать — его создаёт getDb().
+   */
+  statistics?: Statistics;
 }
 
 // Синглтон-экземпляр (с защитой от параллельной инициализации)
@@ -23,10 +29,14 @@ async function createDb(): Promise<Low<Data>> {
   const adapter = new JSONFile<Data>(file);
 
   // Дефолтные данные, если файла нет
-  const defaultData: Data = { jobs: {} };
+  const defaultData: Data = { jobs: {}, statistics: createStatistics() };
 
   const db = new Low<Data>(adapter, defaultData);
   await db.read();
+
+  // Файлы, созданные до появления статистики, не содержат это поле.
+  db.data.jobs ??= {};
+  getOrCreateStatistics(db.data);
 
   return db;
 }

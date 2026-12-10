@@ -127,7 +127,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'debug').mockImplementation(() => undefined);
 
   // Настоящий lowdb с in-memory адаптером.
-  db = new Low<Data>(new Memory<Data>(), { jobs: {} });
+  db = new Low<Data>(new Memory<Data>(), { jobs: {}, statistics: { jobs: {}, models: {} } });
   await db.read();
   vi.mocked(getDb).mockResolvedValue(db);
 

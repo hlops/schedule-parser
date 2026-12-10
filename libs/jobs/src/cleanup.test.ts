@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { access, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { Data, Job } from '@schedule-parser/db';
+import type { Data, Job, ParseJob } from '@schedule-parser/db';
 import type { Low } from 'lowdb';
 import { getDb } from '@schedule-parser/db';
 import { cleanupOldData } from './cleanup';
@@ -17,7 +17,10 @@ const OLD = NOW - 40 * DAY;
 const RECENT = NOW - 10 * DAY;
 
 const mockDb = {
-  data: { jobs: {} as Record<string, Job> },
+  data: {
+    jobs: {} as Record<string, Job>,
+    statistics: { jobs: {}, models: {} }
+  },
   write: vi.fn()
 } as unknown as Low<Data>;
 
@@ -44,6 +47,7 @@ beforeEach(async () => {
   vi.resetAllMocks();
   uploadsDir = await mkdtemp(join(tmpdir(), 'schedule-cleanup-'));
   mockDb.data.jobs = {};
+  mockDb.data.statistics = { jobs: {}, models: {} };
   vi.mocked(getDb).mockResolvedValue(mockDb);
 });
 
@@ -74,6 +78,10 @@ describe('cleanupOldData', () => {
     expect(result).toEqual({ deletedJobs: 2, deletedImages: 2 });
     expect(Object.keys(mockDb.data.jobs).sort()).toEqual(['active', 'mixed-new', 'mixed-old', 'recent']);
     expect(mockDb.write).toHaveBeenCalledTimes(1);
+    expect(mockDb.data.statistics).toEqual({
+      jobs: { check: [1, 0], parse: [1, 0] },
+      models: {}
+    });
 
     await expect(exists(oldImage)).resolves.toBe(false);
     await expect(exists(orphanOldImage)).resolves.toBe(false);
@@ -83,6 +91,42 @@ describe('cleanupOldData', () => {
     await expect(exists(activeImage)).resolves.toBe(true);
     await expect(exists(mixedImage)).resolves.toBe(true);
     await expect(exists(orphanNewImage)).resolves.toBe(true);
+  });
+
+  it('сохраняет статистику моделей удалённых parse-джобов', async () => {
+    const successfulParse: ParseJob = {
+      ...createJob({ id: 'old-parse', fileName: 'old.jpg', type: 'parse' }),
+      model: 'gemini-3.5-flash',
+      response: { usageMetadata: { totalTokenCount: 120 } }
+    };
+    const anotherSuccessfulParse: ParseJob = {
+      ...createJob({ id: 'old-parse-2', fileName: 'old.jpg', type: 'parse' }),
+      model: 'gemini-3.5-flash',
+      response: { usageMetadata: { totalTokenCount: 80 } }
+    };
+    const failedParse: ParseJob = {
+      ...createJob({ id: 'failed-parse', fileName: 'old.jpg', type: 'parse', status: 'error', error: 'boom' }),
+      model: 'gemini-3.5-flash'
+    };
+
+    mockDb.data.jobs = {
+      [successfulParse.id]: successfulParse,
+      [anotherSuccessfulParse.id]: anotherSuccessfulParse,
+      [failedParse.id]: failedParse
+    };
+
+    await cleanupOldData({ now: NOW, uploadsDir });
+
+    expect(mockDb.data.statistics).toEqual({
+      jobs: { parse: [2, 1] },
+      models: {
+        'gemini-3.5-flash': {
+          count: 3,
+          errors: 1,
+          tokens: { min: 80, max: 120, total: 200 }
+        }
+      }
+    });
   });
 
   it('не падает, если каталога загрузок ещё нет', async () => {
