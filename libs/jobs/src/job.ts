@@ -51,3 +51,27 @@ export const saveJobs = async (...jobs: Job[]) => {
     await write;
   }
 };
+
+/** Удаляет подходящие под предикат джобы и сериализует запись в БД. */
+export const deleteJobs = async (
+  predicate: (job: Job) => boolean,
+  existingDb?: Awaited<ReturnType<typeof getDb>>
+): Promise<string[]> => {
+  const db = existingDb ?? await getDb();
+  const deletedIds: string[] = [];
+
+  for (const [id, job] of Object.entries(db.data.jobs)) {
+    if (predicate(job)) {
+      delete db.data.jobs[id];
+      deletedIds.push(id);
+    }
+  }
+
+  if (deletedIds.length > 0) {
+    const write = writeQueue.then(() => db.write());
+    writeQueue = write.catch(() => undefined);
+    await write;
+  }
+
+  return deletedIds;
+};

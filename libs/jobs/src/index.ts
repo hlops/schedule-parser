@@ -148,3 +148,5 @@ export const processJobs = async (): Promise<void> => {
 };
 
 export { restartJob } from './job';
+export { cleanupOldData, DATA_RETENTION_MS } from './cleanup';
+export type { CleanupOptions, CleanupResult } from './cleanup';
