@@ -92,6 +92,8 @@
           rel="noopener noreferrer"
           aria-label={`Открыть картинку ${value.fileName}`}
         >{value.fileName}</a></li>
+        <li>Парент: <a href={`job?id=${value.parent}`}>{value.parent}</a></li>
+
         <li>Тип: {value.type}</li>
         <li>Статус: {value.status}</li>
         {#if value.error}

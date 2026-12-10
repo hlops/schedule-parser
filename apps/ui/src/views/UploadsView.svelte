@@ -3,6 +3,7 @@
   import { type ImageStatusDto, type PageDto } from '@schedule-parser/shared';
   import Pagination from '../controls/Pagination.svelte';
   import JobStatus from '../controls/JobStatus.svelte';
+  import { p } from '../router';
 
   let currentPage = $state(1);
   let pageSize = 7;
@@ -38,7 +39,9 @@
         {#each uploads.pages as upload, i (`${upload?.fileName}`)}
           <tr class="text-center">
             <td>
+              <a href={`jobs?fileName=${upload.fileName}`}>
               {pageSize*(currentPage - 1) + i + 1}.
+              </a>
             </td>
             <td>
               <a

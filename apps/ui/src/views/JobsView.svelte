@@ -110,8 +110,8 @@
         <tr class="text-center">
           <th>#</th>
           <th>дата</th>
-          <th>тип/</th>
-          <th>status</th>
+          <th>тип</th>
+          <th>статус</th>
           <th>длительность</th>
           <th>детали</th>
           <th></th>
