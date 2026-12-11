@@ -3,14 +3,13 @@
   import { type ImageStatusDto, type PageDto } from '@schedule-parser/shared';
   import Pagination from '../controls/Pagination.svelte';
   import JobStatus from '../controls/JobStatus.svelte';
-  import { p } from '../router';
 
   let currentPage = $state(1);
   let pageSize = 7;
 
   const jobTypes = ['check', 'parse', 'schedule', 'upload'] as const;
 
-  const uploadsPromise = $derived(api.get('api/images', {
+  const imagesPromise = $derived(api.get('api/images', {
     searchParams: {
       from: (currentPage - 1) * pageSize,
       pageSize
@@ -20,9 +19,9 @@
 
 <section>
   <wired-card>
-    {#await uploadsPromise}
-    {:then uploads}
-      <h2 class="m-0 mb-3">Загрузки ({uploads.total})</h2>
+    {#await imagesPromise}
+    {:then images}
+      <h2 class="m-0 mb-3">Загрузки ({images.total})</h2>
       <table class="w-full">
         <thead>
         <tr class="text-center">
@@ -36,34 +35,34 @@
         </tr>
         </thead>
         <tbody>
-        {#each uploads.pages as upload, i (`${upload?.fileName}`)}
+        {#each images.pages as image, i (`${image?.fileName}`)}
           <tr class="text-center">
             <td>
-              <a href={`jobs?fileName=${upload.fileName}`}>
+              <a href={`jobs?fileName=${image.fileName}`}>
               {pageSize*(currentPage - 1) + i + 1}.
               </a>
             </td>
             <td>
               <a
-                href={`uploads/${upload.fileName}`}
+                href={`images/${image.fileName}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Открыть картинку ${upload.fileName}`}
+                aria-label={`Открыть картинку ${image.fileName}`}
               >
-                <wired-image elevation={2} src={`uploads/${upload.fileName}`}
+                <wired-image elevation={2} src={`uploads/${image.fileName}`}
                              class="w-100 text-gray-400"></wired-image>
               </a>
             </td>
             {#each jobTypes as type (type)}
               <td>
-                <JobStatus status={upload.states[type]} link={`jobs?fileName=${upload.fileName}&type=${type}`} />
+                <JobStatus status={image.states[type]} link={`jobs?fileName=${image.fileName}&type=${type}`} />
               </td>
             {/each}
           </tr>
         {/each}
         </tbody>
       </table>
-      <Pagination bind:currentPage totalPages="{Math.ceil(uploads.total / pageSize)}" />
+      <Pagination bind:currentPage totalPages="{Math.ceil(images.total / pageSize)}" />
     {:catch error}
       Ошибка: {error}
     {/await}

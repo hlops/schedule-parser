@@ -1,7 +1,7 @@
 import { createRouter } from 'sv-router';
 import DashboardView from './views/DashboardView.svelte';
 import JobView from './views/JobView.svelte';
-import UploadsView from './views/UploadsView.svelte';
+import ImagesView from './views/ImagesView.svelte';
 import JobsView from './views/JobsView.svelte';
 import NotFoundView from './views/NotFoundView.svelte';
 import { DEFAULT_TAB } from './tabs';
@@ -25,7 +25,7 @@ export const { p, navigate, route } = createRouter({
     }
   },
   '/dashboard': DashboardView,
-  '/uploads': UploadsView,
+  '/images': ImagesView,
   '/job': JobView,
   '/jobs': JobsView,
   // Заглушка для всех остальных адресов

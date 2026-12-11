@@ -3,7 +3,7 @@
  */
 export const TABS = [
   { id: 'dashboard', label: 'Дашборд', path: '/dashboard' },
-  { id: 'uploads', label: 'Загрузки', path: '/uploads' },
+  { id: 'images', label: 'Загрузки', path: '/images' },
   { id: 'jobs', label: 'Джобы', path: '/jobs' }
 ] as const;
 

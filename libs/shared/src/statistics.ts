@@ -1,5 +1,4 @@
-import type { JobDto, ParseJobDto } from './dto/jobs';
-import type { ModelStatisticsDto, ModelsStatisticsDto } from './dto/statistics';
+import type { JobDto, ModelsStatisticsDto, ModelStatisticsDto, ParseJobDto } from './dto';
 
 /** Джоба в объёме, необходимом для подсчёта статистики. */
 export type StatisticsJob = JobDto & Partial<Pick<ParseJobDto, 'model' | 'response'>>;
