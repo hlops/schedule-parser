@@ -13,6 +13,7 @@ vi.mock('@schedule-parser/db', () => ({
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse('2026-12-10T00:00:00Z');
+const RETENTION = 30 * DAY;
 const OLD = NOW - 40 * DAY;
 const RECENT = NOW - 10 * DAY;
 
@@ -73,7 +74,7 @@ describe('cleanupOldData', () => {
     const orphanOldImage = await createImage('orphan-old.jpg', OLD);
     const orphanNewImage = await createImage('orphan-new.jpg', RECENT);
 
-    const result = await cleanupOldData({ now: NOW, uploadsDir });
+    const result = await cleanupOldData({ now: NOW, retentionMs: RETENTION, uploadsDir });
 
     expect(result).toEqual({ deletedJobs: 2, deletedImages: 2 });
     expect(Object.keys(mockDb.data.jobs).sort()).toEqual(['active', 'mixed-new', 'mixed-old', 'recent']);
@@ -115,7 +116,7 @@ describe('cleanupOldData', () => {
       [failedParse.id]: failedParse
     };
 
-    await cleanupOldData({ now: NOW, uploadsDir });
+    await cleanupOldData({ now: NOW, retentionMs: RETENTION, uploadsDir });
 
     expect(mockDb.data.statistics).toEqual({
       jobs: { parse: [2, 1] },
@@ -136,6 +137,7 @@ describe('cleanupOldData', () => {
 
     const result = await cleanupOldData({
       now: NOW,
+      retentionMs: RETENTION,
       uploadsDir: join(uploadsDir, 'missing')
     });
 

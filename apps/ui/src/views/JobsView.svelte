@@ -159,4 +159,19 @@
     padding: 0;
     line-height: 16px;
   }
+
+  wired-combo {
+    position: relative;
+  }
+
+  wired-combo:not([selected])::before,
+  wired-combo[selected='']::before {
+    content: attr(placeholder);
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    z-index: 1;
+    color: #777;
+    pointer-events: none;
+  }
 </style>

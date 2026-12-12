@@ -30,6 +30,12 @@ const panelText = () => screen.getByRole('tabpanel').textContent ?? '';
 const tabByName = (name: string, selected?: boolean) =>
 	screen.getByRole('tab', { name, selected });
 
+const tabById = (id: (typeof TABS)[number]['id']) => {
+	const tab = TABS.find((item) => item.id === id);
+	if (!tab) throw new Error(`Tab not found: ${id}`);
+	return tab;
+};
+
 /**
  * Роутер резолвит маршрут асинхронно: таб подсвечивается раньше, чем панель
  * успевает отрисоваться, поэтому ждём и активный таб, и содержимое панели.
@@ -51,37 +57,40 @@ describe('App', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('рендерит три таба: дашборд, джобы, логи', () => {
+	it('рендерит все табы из TABS', () => {
 		render(App);
 
-		expect(tabLabels()).toEqual(['Дашборд', 'Джобы', 'Логи']);
+		expect(tabLabels()).toEqual(TABS.map((tab) => tab.label));
 	});
 
 	// Ожидание берём из DEFAULT_TAB: таб по умолчанию меняют довольно часто,
 	// и тест должен проверять связку «корень ведёт на его URL + открыта его панель»
 	it('корень редиректит на вкладку из DEFAULT_TAB', async () => {
 		render(App);
-		const { label } = TABS.find((tab) => tab.id === DEFAULT_TAB);
+		const { label, path } = tabById(DEFAULT_TAB);
 
-		await expectRoute(label, '/jobs');
+		await expectRoute(label, path);
 	});
 
 	it('переключает маршрут и панель по клику на таб', async () => {
 		render(App);
-		await screen.findByRole('tab', { name: 'Джобы', selected: true });
+		const defaultTab = tabById(DEFAULT_TAB);
+		const imagesTab = tabById('images');
+		await screen.findByRole('tab', { name: defaultTab.label, selected: true });
 
-		await fireEvent.click(tabByName('Логи'));
-		await expectRoute('Логи', '/logs');
+		await fireEvent.click(tabByName(imagesTab.label));
+		await expectRoute(imagesTab.label, imagesTab.path);
 
-		await fireEvent.click(tabByName('Дашборд'));
-		await expectRoute('Дашборд', '/dashboard');
+		await fireEvent.click(tabByName(defaultTab.label));
+		await expectRoute(defaultTab.label, defaultTab.path);
 	});
 
 	it('открывает вкладку по прямому адресу', async () => {
-		window.history.replaceState(null, '', '/logs');
+		const imagesTab = tabById('images');
+		window.history.replaceState(null, '', imagesTab.path);
 		render(App);
 
-		await expectRoute('Логи', '/logs');
+		await expectRoute(imagesTab.label, imagesTab.path);
 	});
 
 	it('показывает заглушку для неизвестного адреса', async () => {

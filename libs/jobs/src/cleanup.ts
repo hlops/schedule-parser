@@ -5,8 +5,8 @@ import { getDb, Job } from '@schedule-parser/db';
 import { UPLOADS_DIR } from '@schedule-parser/shared';
 import { deleteJobs } from './job';
 
-/** Срок хранения джобов и изображений — 30 дней. */
-export const DATA_RETENTION_MS = 2 * 24 * 60 * 60 * 1000;
+/** Срок хранения джобов и изображений — 7 дней. */
+export const DATA_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const ACTIVE_STATUSES = new Set<Job['status']>(['new', 'processing', 'pending']);
 

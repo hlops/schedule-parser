@@ -31,26 +31,20 @@ export const createEvent = async (
   }
 };
 
-export const redrawScript = async (): Promise<void> => {
-  const payload = {
-    'entity_id': 'script.esl_update_display',
-    'variables': {
-      'user': 'dima'
-    }
-  };
-
-  const res = await haFetch('/api/services/script/turn_on', {
+/** Запускает скрипт обновления BLE-карточки для указанного календаря. */
+export const updateBleCard = async (calendarId: string): Promise<void> => {
+  const res = await haFetch('/api/services/script/update_ble_card', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify({ calendar_id: calendarId })
   });
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(
-      `HA esl_update_display failed: ${res.status} ${res.statusText} — ${text}`
+      `HA script update_ble_card failed: ${res.status} ${res.statusText} — ${text}`
     );
   }
 };

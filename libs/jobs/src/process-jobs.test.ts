@@ -2,7 +2,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Low, Memory } from 'lowdb';
 import { Data, getDb, Job } from '@schedule-parser/db';
 import { geminiBalancer, parseImage } from '@schedule-parser/gemini';
-import { createEvent, getEventsForDate } from '@schedule-parser/ha';
+import { createEvent, getEventsForDate, updateBleCard } from '@schedule-parser/ha';
 import { CalendarJobDto, MAX_PARSE_ATTEMPTS, ParsedScheduleDto, ParseJobDto } from '@schedule-parser/shared';
 import { processImage, processJobs } from './index';
 import { processCheckJob } from './checks';
@@ -35,7 +35,8 @@ vi.mock('@schedule-parser/gemini', () => ({
 vi.mock('@schedule-parser/ha', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@schedule-parser/ha')>()),
   getEventsForDate: vi.fn(),
-  createEvent: vi.fn()
+  createEvent: vi.fn(),
+  updateBleCard: vi.fn()
 }));
 
 vi.mock('./checks', async (importOriginal) => ({
@@ -319,6 +320,7 @@ describe('processJobs: итерации до финишного состояни
       'calendar.dima',
       expect.objectContaining({ summary: 'Математика' })
     );
+    expect(updateBleCard).toHaveBeenCalledWith('calendar.dima');
 
     // События календаря собраны из результата парсинга.
     const uploadJob = findJob('upload') as CalendarJobDto;

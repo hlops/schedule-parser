@@ -1,6 +1,6 @@
 import { CalendarJobDto, JobDto } from '@schedule-parser/shared';
 import { createJob } from '../job';
-import { createEvent, excludeExistingEvents, getEventsForDate } from '@schedule-parser/ha';
+import { createEvent, excludeExistingEvents, getEventsForDate, updateBleCard } from '@schedule-parser/ha';
 import { calendarInstances } from '../constants';
 
 export const createUploadJob = (job: Pick<JobDto, 'id' | 'fileName'>, props: Pick<CalendarJobDto, 'date' | 'calendarId' | 'events'>): CalendarJobDto => ({
@@ -19,11 +19,16 @@ export const processUploadJob = async (job: CalendarJobDto): Promise<boolean> =>
 
   const existingEvents = await getEventsForDate(calendarInstance.calendarId, job.date);
 
+  let created = false;
+
   for (const event of excludeExistingEvents(job.events ?? [], existingEvents)) {
     await createEvent(calendarInstance.calendarId, event);
+    created = true;
   }
 
-//    await redrawScript();
+  if (created) {
+    await updateBleCard(calendarInstance.calendarId);
+  }
 
   return true;
 };
